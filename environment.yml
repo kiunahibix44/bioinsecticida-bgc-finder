@@ -1,0 +1,12 @@
+name: bgc_finder
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.10
+  - biopython
+  - pandas
+  - streamlit
+  - pip
+  - pip:
+      - pygenomeviz

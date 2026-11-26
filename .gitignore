@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Ignorar genomas y bases de datos pesadas
+data/*
+!data/.gitkeep
+databases/*
+!databases/.gitkeep
+*.faa
+*.gff3
+*.hmm
