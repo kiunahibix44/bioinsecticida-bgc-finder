@@ -49,9 +49,9 @@ def run_hmmer_filter(faa_path: str, hmm_db_path: str = "databases/terpene_domain
             parts = line.split()
             protein_id = parts[0]
             # El accession de Pfam suele venir con versión (ej. PF01397.24), limpiamos el punto
-            pfam_acc = parts[4].split(".")[0]
-            e_value = float(parts[6])
-            score = float(parts[7])
+            pfam_acc = parts[3].split(".")[0]
+            e_value = float(parts[4])
+            score = float(parts[5])
             
             categoria = pfam_map.get(pfam_acc, "OTRO")
             if categoria != "OTRO":
