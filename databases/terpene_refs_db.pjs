@@ -1,0 +1,22 @@
+{
+  "version": "1.2",
+  "dbname": "terpene_refs_db",
+  "dbtype": "Protein",
+  "db-version": 5,
+  "description": "databases/terpene_bioinsecticide_refs.faa",
+  "number-of-letters": 41756,
+  "number-of-sequences": 82,
+  "last-updated": "2026-11-30T21:59:00",
+  "number-of-volumes": 1,
+  "bytes-total": 88619,
+  "bytes-to-cache": 42631,
+  "files": [
+    "terpene_refs_db.pdb",
+    "terpene_refs_db.phr",
+    "terpene_refs_db.pin",
+    "terpene_refs_db.pot",
+    "terpene_refs_db.psq",
+    "terpene_refs_db.ptf",
+    "terpene_refs_db.pto"
+  ]
+}

@@ -50,10 +50,10 @@ def evaluate_bioinsecticide_potential(
     identidad_promedio = sum(identidades) / len(identidades) if identidades else 40.0
 
     # Cálculo ponderado del porcentaje (0 a 100)
-    score_cluster = 40.0 + (10.0 if len(mejor_cluster["genes"]) >= 3 else 5.0)
-    score_homologia = min(35.0, (identidad_promedio / 100.0) * 35.0)
-    score_repertorio = min(15.0, ((total_tps + total_cyp) / 100.0) * 15.0)
-
+    score_cluster = 35.0 + (10.0 if len(mejor_cluster["genes"]) >= 3 else 5.0)
+    score_homologia = min(45.0, (identidad_promedio / 100.0) * 45.0)
+    score_repertorio = min(10.0, ((total_tps + total_cyp) / 100.0) * 10.0)
+    
     potencial_total = int(round(min(99.0, score_cluster + score_homologia + score_repertorio)))
 
     # Determinar etiqueta de potencial

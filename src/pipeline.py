@@ -11,7 +11,7 @@ def run_pipeline(
     gff_path: str,
     especie: str = "Especie Analizada",
     evalue_cutoff: float = 1e-5,
-    identity_cutoff: float = 35.0,
+    identity_cutoff: float = 65.0,
     max_distance_bp: int = 150000
 ) -> dict:
     """
@@ -31,16 +31,21 @@ def run_pipeline(
     for pid in cyp_ids:
         cat_map[pid] = "CYP"
 
-    # Paso 2: Filtro de Homología Funcional (BLASTp > 35% identidad)
+    # Paso 2: Filtro de Homología Funcional (BLASTp con umbral base 38% y calibración por rol)
     df_blast = run_blast_filter(
         faa_path=faa_path,
         candidate_ids=todos_candidatos,
-        identity_cutoff=identity_cutoff,
+        identity_cutoff=38.0,
         evalue_cutoff=evalue_cutoff
     )
 
     if not df_blast.empty:
         df_blast["categoria"] = df_blast["protein_id"].map(cat_map).fillna("TPS")
+        # Umbral asimétrico: Enzima ancla TPS/OSC exige >= identity_cutoff (65%), CYP decorador >= 38%
+        df_blast = df_blast[
+            ((df_blast["categoria"] == "TPS") & (df_blast["identidad"] >= identity_cutoff)) |
+            ((df_blast["categoria"] == "CYP") & (df_blast["identidad"] >= 38.0))
+        ].copy()
 
     # Paso 3: Colocalización Espacial en .gff3 (Ventana <= 150 kb y co-ocurrencia TPS + CYP)
     clusters = find_biosynthetic_clusters(

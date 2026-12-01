@@ -222,11 +222,20 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Ignorar genomas y bases de datos pesadas
+# Ignorar genomas pesados descargados localmente
 data/*
 !data/.gitkeep
-databases/*
-!databases/.gitkeep
-*.faa
 *.gff3
-*.hmm
+
+# Ignorar archivos .faa dentro de data/, pero permitir la base de referencia en databases/
+data/**/*.faa
+
+# Permitir las bases de datos curadas e indexadas de HMMER y BLASTp
+!databases/
+!databases/*
+
+# Ignorar archivos temporales y cachés de Python
+__pycache__/
+*.py[cod]
+.DS_Store
+EOF

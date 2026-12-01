@@ -7,7 +7,7 @@ def run_blast_filter(
     faa_path: str,
     candidate_ids: list,
     blast_db_path: str = "databases/terpene_refs_db",
-    identity_cutoff: float = 35.0,
+    identity_cutoff: float = 60.0,
     evalue_cutoff: float = 1e-5
 ) -> pd.DataFrame:
     """
