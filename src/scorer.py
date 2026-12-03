@@ -26,11 +26,13 @@ def evaluate_bioinsecticide_potential(
     y determina el mecanismo de acción biológico estimado.
     """
     total_tps = len(hmmer_res.get("TPS", []))
+    total_osc = len(hmmer_res.get("OSC", []))
     total_cyp = len(hmmer_res.get("CYP", []))
+    total_enzimas = total_tps + total_osc + total_cyp
 
     # Caso 1: No se encontraron clústeres colocalizados (ej. Control negativo Arabidopsis)
     if not clusters:
-        puntaje_basal = min(25, (total_tps + total_cyp) // 5)
+        puntaje_basal = min(25, total_enzimas // 5)
         return {
             "potencial_porcentaje": puntaje_basal,
             "nivel_riesgo_etiqueta": "POTENCIAL BIOINSECTICIDA BAJO (METABOLISMO BASAL)",
@@ -52,7 +54,7 @@ def evaluate_bioinsecticide_potential(
     # Cálculo ponderado del porcentaje (0 a 100)
     score_cluster = 35.0 + (10.0 if len(mejor_cluster["genes"]) >= 3 else 5.0)
     score_homologia = min(45.0, (identidad_promedio / 100.0) * 45.0)
-    score_repertorio = min(10.0, ((total_tps + total_cyp) / 100.0) * 10.0)
+    score_repertorio = min(10.0, (total_enzimas / 100.0) * 10.0)
     
     potencial_total = int(round(min(99.0, score_cluster + score_homologia + score_repertorio)))
 

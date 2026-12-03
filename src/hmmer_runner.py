@@ -17,6 +17,7 @@ def run_hmmer_filter(faa_path: str, hmm_db_path: str = "databases/terpene_domain
 
     # Archivo temporal donde HMMER guardará la tabla tabular de hits
     tblout_path = Path("data/temp_hmmer_results.tbl")
+    tblout_path.parent.mkdir(parents=True, exist_ok=True)
     
     # Comando de HMMER
     cmd = [
@@ -35,11 +36,11 @@ def run_hmmer_filter(faa_path: str, hmm_db_path: str = "databases/terpene_domain
     hits = []
     # Mapeo de accesiones Pfam a categorías biológicas del proyecto
     pfam_map = {
-        "PF01397": "TPS",  # Terpeno sintasa N-terminal
-        "PF03936": "TPS",  # Terpeno sintasa C-terminal
-        "PF13243": "TPS",  # Oxidoescualeno ciclasa (OSC) N-terminal
-        "PF13249": "TPS",  # Oxidoescualeno ciclasa (OSC) C-terminal
-        "PF00067": "CYP"   # Citocromo P450
+        "PF01397": "TPS",
+        "PF03936": "TPS",
+        "PF13243": "OSC",
+        "PF13249": "OSC",
+        "PF00067": "CYP"
     }
     
     with open(tblout_path, "r") as f:
@@ -71,19 +72,21 @@ def run_hmmer_filter(faa_path: str, hmm_db_path: str = "databases/terpene_domain
     
     # Si no hubo coincidencias, retornar estructura vacía limpia
     if df_hits.empty:
-        return {"TPS": [], "CYP": [], "tabla_completa": df_hits}
+        return {"TPS": [], "OSC": [], "CYP": [], "tabla_completa": df_hits}
     
     # Eliminar duplicados (una TPS suele hacer match tanto con N-terminal PF01397 como C-terminal PF03936)
     df_unique = df_hits.sort_values("e_value").drop_duplicates(subset=["protein_id", "categoria"])
     
     tps_ids = df_unique[df_unique["categoria"] == "TPS"]["protein_id"].tolist()
+    osc_ids = df_unique[df_unique["categoria"] == "OSC"]["protein_id"].tolist()
     cyp_ids = df_unique[df_unique["categoria"] == "CYP"]["protein_id"].tolist()
     
     return {
-        "TPS": tps_ids,
-        "CYP": cyp_ids,
-        "tabla_completa": df_unique
-    }
+    "TPS": tps_ids,
+    "OSC": osc_ids,
+    "CYP": cyp_ids,
+    "tabla_completa": df_unique
+}
 
 # Bloque de prueba rápida si ejecutas este archivo directamente
 if __name__ == "__main__":

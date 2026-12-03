@@ -47,24 +47,42 @@ def parse_gff3_coordinates(gff_path: str, target_protein_ids: set) -> pd.DataFra
             if matched_id:
                 start_int = int(start)
                 end_int = int(end)
+                gene_id = (
+                    attr_dict.get("gene")
+                    or attr_dict.get("locus_tag")
+                    or attr_dict.get("gene_id")
+                    or matched_id
+                )
                 # Si una proteína tiene varios exones (CDS), expandir al rango completo del gen
                 if matched_id not in records:
                     records[matched_id] = {
                         "protein_id": matched_id,
+                        "gene_id": gene_id,
                         "cromosoma": seqid,
                         "inicio": start_int,
                         "fin": end_int,
                         "hebra": strand
                     }
                 else:
-                    records[matched_id]["inicio"] = min(records[matched_id]["inicio"], start_int)
-                    records[matched_id]["fin"] = max(records[matched_id]["fin"], end_int)
+                    records[matched_id]["inicio"] = min(
+                        records[matched_id]["inicio"], start_int
+                    )
+                    records[matched_id]["fin"] = max(
+                        records[matched_id]["fin"], end_int
+                    )
+
+                    if gene_id != matched_id:
+                        records[matched_id]["gene_id"] = gene_id
 
     if not records:
-        return pd.DataFrame(columns=["protein_id", "cromosoma", "inicio", "fin", "hebra"])
+        return pd.DataFrame(
+            columns=[
+                "protein_id", "gene_id", "cromosoma",
+                "inicio", "fin", "hebra"
+            ]
+        )
 
     return pd.DataFrame(list(records.values()))
-
 
 def find_biosynthetic_clusters(
     gff_path: str,
@@ -85,8 +103,39 @@ def find_biosynthetic_clusters(
         return []
 
     # Cruzar coordenadas genómicas con la anotación funcional (tipo, subfamilia, identidad)
-    df_merged = pd.merge(df_coords, df_candidates, on="protein_id", how="inner")
-    df_merged = df_merged.sort_values(by=["cromosoma", "inicio"]).reset_index(drop=True)
+    df_merged = pd.merge(
+        df_coords,
+        df_candidates,
+        on="protein_id",
+        how="inner"
+    )
+
+    # Agrupar las isoformas que pertenecen al mismo gen
+    genes_unicos = []
+
+    for (gene_id, cromosoma), grupo_gen in df_merged.groupby(
+        ["gene_id", "cromosoma"]
+    ):
+        mejor = grupo_gen.loc[
+            grupo_gen["identidad"].idxmax()
+        ].copy()
+
+        # Conservar todas las proteínas asociadas al gen
+        mejor["isoformas"] = grupo_gen[
+            ["protein_id", "subfamilia", "identidad"]
+        ].to_dict("records")
+
+        # Unir las coordenadas de las isoformas
+        mejor["inicio"] = grupo_gen["inicio"].min()
+        mejor["fin"] = grupo_gen["fin"].max()
+
+        genes_unicos.append(mejor)
+
+    df_merged = pd.DataFrame(genes_unicos)
+
+    df_merged = df_merged.sort_values(
+        by=["cromosoma", "inicio"]
+    ).reset_index(drop=True)
 
     clusters_validos = []
     cluster_counter = 1
@@ -128,7 +177,8 @@ def _validate_and_format_cluster(genes_list: list, cromosoma: str, cluster_num: 
     y formatea el diccionario exactamente como lo espera Streamlit / pyGenomeViz.
     """
     tipos_presentes = {g["categoria"] for g in genes_list}
-    if not ("TPS" in tipos_presentes and "CYP" in tipos_presentes):
+
+    if not (tipos_presentes.intersection({"TPS", "OSC"}) and "CYP" in tipos_presentes):
         return None
 
     inicio_cluster = min(g["inicio"] for g in genes_list)
@@ -142,13 +192,15 @@ def _validate_and_format_cluster(genes_list: list, cromosoma: str, cluster_num: 
     genes_formateados = []
     for g in genes_list:
         genes_formateados.append({
-            "gene_id": g["protein_id"],
+            "gene_id": g.get("gene_id", g["protein_id"]),
+            "protein_id": g["protein_id"],
             "tipo": g["categoria"],
             "subfamilia": g.get("subfamilia", g["categoria"]),
             "inicio": int(g["inicio"]),
             "fin": int(g["fin"]),
             "hebra": g["hebra"],
-            "identidad_blast": round(float(g.get("identidad", 0.0)), 1)
+            "identidad_blast": round(float(g.get("identidad", 0.0)), 1),
+            "isoformas": g.get("isoformas", [])
         })
 
     return {
