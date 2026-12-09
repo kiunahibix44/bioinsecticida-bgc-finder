@@ -143,13 +143,13 @@ layout="wide"
 tema = st.get_option("theme.base")
 
 if tema == "dark":
-color_texto = "#FFFFFF"
-color_bordes = "#B0B0B0"
-color_ejes = "#FFFFFF"
+    color_texto = "#FFFFFF"
+    color_bordes = "#B0B0B0"
+    color_ejes = "#FFFFFF"
 else:
-color_texto = "#222222"
-color_bordes = "#444444"
-color_ejes = "#444444"
+    color_texto = "#222222"
+    color_bordes = "#444444"
+    color_ejes = "#444444"
 
 # =====================================================
 #DATOS SIMULADOS
