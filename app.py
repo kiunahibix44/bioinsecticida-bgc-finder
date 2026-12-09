@@ -128,11 +128,9 @@ def generar_fasta(ruta_faa, identificadores):
     SeqIO.write(secuencias, salida, "fasta")
 
     return salida.getvalue(), no_encontrados
-=====================================================
-
-CONFIGURACIÓN GENERAL
-
-=====================================================
+#=====================================================
+#CONFIGURACIÓN GENERAL
+#=====================================================
 
 st.set_page_config(
 page_title="PhytoScan",
@@ -140,7 +138,7 @@ page_icon="🌿",
 layout="wide"
 )
 
-CONFIGURACIÓN VISUAL SEGÚN EL TEMA
+#CONFIGURACIÓN VISUAL SEGÚN EL TEMA
 
 tema = st.get_option("theme.base")
 
