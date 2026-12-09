@@ -57,10 +57,10 @@ def validar_proteoma_faa(archivo):
 
             secuencia_actual = True
     if total > 0 and not secuencia_actual:
-    valido = False
+        valido = False
     
     if total == 0:
-    valido = False
+        valido = False
     
     archivo.seek(0)
     return valido, total
