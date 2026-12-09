@@ -265,11 +265,11 @@ modo = st.sidebar.radio(
 )
 
 if modo == "Analizar una planta":
-st.sidebar.subheader("Datos de entrada")
-st.sidebar.caption(
-"Carga el proteoma (.faa) y la anotación genómica (.gff3) "
-"correspondientes a la misma especie."
-)
+    st.sidebar.subheader("Datos de entrada")
+    st.sidebar.caption(
+        "Carga el proteoma (.faa) y la anotación genómica (.gff3) "
+        "correspondientes a la misma especie."
+    )
 
 especie = st.sidebar.text_input(
     "Nombre científico de la especie",
