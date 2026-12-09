@@ -10,16 +10,16 @@ from pygenomeviz import GenomeViz
 from src.pipeline import run_pipeline
 
 if "resultados_reales" not in st.session_state:
-st.session_state.resultados_reales = None
+    st.session_state.resultados_reales = None
 
 if "validacion_archivos" not in st.session_state:
-st.session_state.validacion_archivos = {
-"fasta_valido": False,
-"gff_valido": False,
-"total_proteinas": 0,
-"filas_validas": 0,
-"validado": False,
-}
+    st.session_state.validacion_archivos = {
+        "fasta_valido": False,
+        "gff_valido": False,
+        "total_proteinas": 0,
+        "filas_validas": 0,
+        "validado": False,
+    }
 
 =====================================================
 
