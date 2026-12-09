@@ -413,7 +413,7 @@ if modo == "Analizar una planta":
         else:
             st.warning("No se ha cargado el proteoma.")
             
-     with col2:
+    with col2:
         st.subheader("Anotación genómica")
 
         if archivo_gff is not None:
