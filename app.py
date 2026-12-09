@@ -381,106 +381,109 @@ st.sidebar.info(
 #=====================================================
 
 if modo == "Analizar una planta":
+    
+    st.header("Estado de la carga de archivos")
+    
+    st.write(
+        f"**Especie seleccionada:** "
+        f"{especie if especie.strip() else 'No especificada'}"
+    )
+    
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        
+        st.subheader("Proteoma")
+        
+        if archivo_faa is not None:
+            st.write(f"Archivo: `{archivo_faa.name}`")
+            
+            if not ya_validado:
+                st.info(
+                    "Archivo cargado y listo. La validación y el conteo "
+                    "se realizarán al ejecutar el análisis."
+                )
+            elif fasta_valido:
+                st.success(
+                    f"{total_proteinas:,} proteínas detectadas."
+                )
+            else:
+                st.error("El archivo FASTA necesita revisión.")
+            
+        else:
+            st.warning("No se ha cargado el proteoma.")
+            
+     with col2:
+        st.subheader("Anotación genómica")
 
-st.header("Estado de la carga de archivos")
+        if archivo_gff is not None:
+            st.write(f"Archivo: `{archivo_gff.name}`")
 
-st.write(
-    f"**Especie seleccionada:** "
-    f"{especie if especie.strip() else 'No especificada'}"
-)
+            if not ya_validado:
+                st.info(
+                    "Archivo cargado y listo. La validación previa se "
+                    "realizará al ejecutar el análisis."
+                )
+            elif gff_valido:
+                st.success(
+                    f"{filas_validas} registros GFF3 revisados en validación "
+                    f"previa (el análisis completo procesa todo el archivo)."
+                )
+            else:
+                st.error("El archivo GFF3 necesita revisión.")
 
-col1, col2 = st.columns(2)
-
-with col1:
-
-    st.subheader("Proteoma")
-
-    if archivo_faa is not None:
-        st.write(f"Archivo: `{archivo_faa.name}`")
-
-        if not ya_validado:
+        else:
             st.info(
-                "Archivo cargado y listo. La validación y el conteo "
-                "se realizarán al ejecutar el análisis."
+                "No se ha cargado GFF3. "
+                "El análisis espacial no estará disponible."
             )
-        elif fasta_valido:
-            st.success(
-                f"{total_proteinas:,} proteínas detectadas."
+
+    st.divider()
+
+    if not ya_validado:
+        if archivo_faa is not None and archivo_gff is not None:
+            st.info(
+                "Archivos cargados. Pulsa 'Ejecutar análisis' para validar "
+                "y procesar los datos."
+            )
+        elif archivo_faa is not None:
+            st.info(
+                "Proteoma cargado. Sin GFF3 no se podrán localizar los genes "
+                "en el genoma ni detectar clústeres por colocalización."
             )
         else:
-            st.error("El archivo FASTA necesita revisión.")
+            st.warning(
+                "Carga un proteoma FASTA válido para continuar."
+            )
 
     else:
-        st.warning("No se ha cargado el proteoma.")
+        analisis_proteico_ok = (
+            archivo_faa is not None
+            and fasta_valido
+            and total_proteinas > 0
+        )
 
-with col2:
+        analisis_espacial_ok = (
+            analisis_proteico_ok
+            and archivo_gff is not None
+            and gff_valido
+            and filas_validas > 0
+        )
 
-    st.subheader("Anotación genómica")
+        if analisis_espacial_ok:
+            st.success("Análisis proteico y espacial disponibles.")
 
-    if archivo_gff is not None:
-        st.write(f"Archivo: `{archivo_gff.name}`")
-        if not ya_validado:
-            st.info(
-                "Archivo cargado y listo. La validación previa se "
-                "realizará al ejecutar el análisis."
+        elif analisis_proteico_ok:
+            st.success("Análisis de proteínas disponible.")
+            st.warning(
+                "Sin GFF3 no se podrán localizar los genes "
+                "en el genoma ni detectar clústeres por colocalización."
             )
-        elif gff_valido:
-            st.success(
-                f"{filas_validas} registros GFF3 revisados en validación "
-                f"previa (el análisis completo procesa todo el archivo)."
-            )
+
         else:
-            st.error("El archivo GFF3 necesita revisión.")
-
-    else:
-        st.info(
-            "No se ha cargado GFF3. "
-            "El análisis espacial no estará disponible."
-        )
-
-st.divider()
-
-if not ya_validado:
-    if archivo_faa is not None and archivo_gff is not None:
-        st.info(
-            "Archivos cargados. Pulsa 'Ejecutar análisis' para validar "
-            "y procesar los datos."
-        )
-    elif archivo_faa is not None:
-        st.info(
-            "Proteoma cargado. Sin GFF3 no se podrán localizar los genes "
-            "en el genoma ni detectar clústeres por colocalización."
-        )
-    else:
-        st.warning(
-            "Carga un proteoma FASTA válido para continuar."
-        )
-else:
-    analisis_proteico_ok = (
-        archivo_faa is not None
-        and fasta_valido
-        and total_proteinas > 0
-    )
-    analisis_espacial_ok = (
-        analisis_proteico_ok
-        and archivo_gff is not None
-        and gff_valido
-        and filas_validas > 0
-    )
-
-    if analisis_espacial_ok:
-        st.success("Análisis proteico y espacial disponibles.")
-    elif analisis_proteico_ok:
-        st.success("Análisis de proteínas disponible.")
-        st.warning(
-            "Sin GFF3 no se podrán localizar los genes "
-            "en el genoma ni detectar clústeres por colocalización."
-        )
-    else:
-        st.warning(
-            "Revisa los archivos cargados antes de continuar."
-        )
-
+            st.warning(
+                "Revisa los archivos cargados antes de continuar."
+            )
 #=====================================================
 
 #EJECUCIÓN DEL PIPELINE REAL
