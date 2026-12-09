@@ -484,89 +484,88 @@ if modo == "Analizar una planta":
             st.warning(
                 "Revisa los archivos cargados antes de continuar."
             )
-#=====================================================
-
-#EJECUCIÓN DEL PIPELINE REAL
-
-#=====================================================
+# =====================================================
+# EJECUCIÓN DEL PIPELINE REAL
+# =====================================================
 
 if modo == "Analizar una planta":
 
-st.subheader("Ejecución del análisis bioinformático")
+    st.subheader("Ejecución del análisis bioinformático")
 
-if not especie.strip():
-    st.warning("Escribe el nombre científico de la especie.")
+    if not especie.strip():
+        st.warning("Escribe el nombre científico de la especie.")
 
-if st.sidebar.button(
-    "Ejecutar análisis",
-    disabled=not puede_ejecutar,
-    key="ejecutar_pipeline"
-):
+    if st.sidebar.button(
+        "Ejecutar análisis",
+        disabled=not puede_ejecutar,
+        key="ejecutar_pipeline"
+    ):
 
-    ruta_faa = None
-    ruta_gff = None
+        ruta_faa = None
+        ruta_gff = None
 
-    try:
-        with st.spinner(
-            "Validando archivos y ejecutando PhytoScan: "
-            "identificación de enzimas y detección de clústeres..."
-        ):
-            faa_ok, num_prot = validar_proteoma_faa(archivo_faa)
-            gff_ok, num_gff = validar_anotacion_gff(archivo_gff)
+        try:
+            with st.spinner(
+                "Validando archivos y ejecutando PhytoScan: "
+                "identificación de enzimas y detección de clústeres..."
+            ):
+                faa_ok, num_prot = validar_proteoma_faa(archivo_faa)
+                gff_ok, num_gff = validar_anotacion_gff(archivo_gff)
 
-            st.session_state.validacion_archivos = {
-                "fasta_valido": faa_ok,
-                "gff_valido": gff_ok,
-                "total_proteinas": num_prot,
-                "filas_validas": num_gff,
-                "validado": True,
-            }
+                st.session_state.validacion_archivos = {
+                    "fasta_valido": faa_ok,
+                    "gff_valido": gff_ok,
+                    "total_proteinas": num_prot,
+                    "filas_validas": num_gff,
+                    "validado": True,
+                }
 
-            if not faa_ok or num_prot == 0:
-                st.session_state.resultados_reales = None
-                st.error("El archivo FASTA no tiene un formato válido.")
-            elif archivo_gff is not None and (not gff_ok or num_gff == 0):
-                st.session_state.resultados_reales = None
-                st.error("El archivo GFF3 no tiene un formato válido.")
-            else:
-                with tempfile.NamedTemporaryFile(
-                    suffix=".faa",
-                    delete=False
-                ) as archivo_temporal:
-                    archivo_temporal.write(archivo_faa.getvalue())
-                    ruta_faa = archivo_temporal.name
+                if not faa_ok or num_prot == 0:
+                    st.session_state.resultados_reales = None
+                    st.error("El archivo FASTA no tiene un formato válido.")
 
-                if archivo_gff is not None:
+                elif archivo_gff is not None and (not gff_ok or num_gff == 0):
+                    st.session_state.resultados_reales = None
+                    st.error("El archivo GFF3 no tiene un formato válido.")
+
+                else:
                     with tempfile.NamedTemporaryFile(
-                        suffix=".gff",
+                        suffix=".faa",
                         delete=False
                     ) as archivo_temporal:
-                        archivo_temporal.write(archivo_gff.getvalue())
-                        ruta_gff = archivo_temporal.name
+                        archivo_temporal.write(archivo_faa.getvalue())
+                        ruta_faa = archivo_temporal.name
 
-                resultado = run_pipeline(
-                    faa_path=ruta_faa,
-                    gff_path=ruta_gff,
-                    especie=especie.strip()
-                )
+                    if archivo_gff is not None:
+                        with tempfile.NamedTemporaryFile(
+                            suffix=".gff",
+                            delete=False
+                        ) as archivo_temporal:
+                            archivo_temporal.write(archivo_gff.getvalue())
+                            ruta_gff = archivo_temporal.name
 
-                st.session_state.resultados_reales = resultado
-                st.success("¡Análisis bioinformático completado!")
+                    resultado = run_pipeline(
+                        faa_path=ruta_faa,
+                        gff_path=ruta_gff,
+                        especie=especie.strip()
+                    )
 
-    except Exception as error:
-        st.session_state.resultados_reales = None
-        st.error(f"No fue posible completar el análisis: {error}")
+                    st.session_state.resultados_reales = resultado
+                    st.success("¡Análisis bioinformático completado!")
 
-    finally:
-        if ruta_faa and os.path.exists(ruta_faa):
-            os.remove(ruta_faa)
+        except Exception as error:
+            st.session_state.resultados_reales = None
+            st.error(f"No fue posible completar el análisis: {error}")
 
-        if ruta_gff and os.path.exists(ruta_gff):
-            os.remove(ruta_gff)
+        finally:
+            if ruta_faa and os.path.exists(ruta_faa):
+                os.remove(ruta_faa)
 
-if st.session_state.resultados_reales is not None:
+            if ruta_gff and os.path.exists(ruta_gff):
+                os.remove(ruta_gff)
 
-    st.success("Hay resultados reales disponibles para consultar.")
+    if st.session_state.resultados_reales is not None:
+        st.success("Hay resultados reales disponibles para consultar.")
 
 #=====================================================
 
