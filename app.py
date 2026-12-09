@@ -169,17 +169,17 @@ datos_prueba = {
     "resumen_enzimas": {
         "TPS": {
             "conteo": 48,
-            "coincidencia_ruta": 88.0,
+            "identidad_promedio": 88.0,
             "subfamilia_dominante": "TPS-a / OSC"
         },
         "CYP": {
             "conteo": 120,
-            "coincidencia_ruta": 91.0,
+            "identidad_promedio": 91.0,
             "subfamilia_dominante": "CYP71 / CYP72"
         },
         "PT": {
             "conteo": 12,
-            "coincidencia_ruta": 95.0,
+            "identidad_promedio": 95.0,
             "subfamilia_dominante": "Precursores GPP/FPP"
         }
     },
@@ -584,7 +584,7 @@ if modo == "Validar metodología":
     col1, col2 = st.columns(2)
 
     with col1:
-        st.subheader("Potencial bioinsecticida estimado")
+        st.subheader("1. Potencial bioinsecticida estimado")
 
         st.progress(
             evaluacion["potencial_porcentaje"] / 100
@@ -615,7 +615,7 @@ if modo == "Validar metodología":
 
     # CONTEO DE ENZIMAS
 
-    st.header("1. Identificación de enzimas clave")
+    st.header("2. Identificación de enzimas clave")
 
     enzimas = datos_prueba["resumen_enzimas"]
 
@@ -624,23 +624,76 @@ if modo == "Validar metodología":
     c1.metric(
         "Terpeno sintasas (TPS)",
         enzimas["TPS"]["conteo"],
-        f'{enzimas["TPS"]["coincidencia_ruta"]}% coincidencia'
+        f'{enzimas["TPS"]["identidad_promedio"]}% identidad promedio'
     )
+    c1.caption(f'Subfamilia dominante: {enzimas["TPS"]["subfamilia_dominante"]}')
 
     c2.metric(
-        "Citocromos P450 (CYP)",
-        enzimas["CYP"]["conteo"],
-        f'{enzimas["CYP"]["coincidencia_ruta"]}% coincidencia'
+        "Oxidoescualeno ciclasas (OSC)",
+        enzimas["OSC"]["conteo"],
+        f'{enzimas["OSC"]["identidad_promedio"]}% identidad promedio'
     )
+    c2.caption(f'Subfamilia dominante: {enzimas["OSC"]["subfamilia_dominante"]}')
 
     c3.metric(
-        "Preniltransferasas (PT)",
-        enzimas["PT"]["conteo"],
-        f'{enzimas["PT"]["coincidencia_ruta"]}% coincidencia'
+        "Citocromos P450 (CYP)",
+        enzimas["CYP"]["conteo"],
+        f'{enzimas["CYP"]["identidad_promedio"]}% identidad promedio'
     )
+    
+    c3.caption(f'Subfamilia dominante: {enzimas["CYP"]["subfamilia_dominante"]}')
+    
+    st.divider()
+# CLÚSTERES BIOSINTÉTICOS IDENTIFICADOS
+
+    st.header("3. Clústeres biosintéticos identificados")
+
+    clusters = datos_prueba["clusters"]
+
+    for i, cluster in enumerate(clusters, start=1):
+
+        nombre_cluster = cluster.get(
+            "cluster_id",
+            f"BGC #{i}"
+        )
+
+        with st.expander(nombre_cluster, expanded=True):
+
+            st.write(
+                f"**Cromosoma o contig:** {cluster['cromosoma']}"
+            )
+
+            st.write(f"**Inicio:** {cluster['inicio']}")
+
+            st.write(f"**Fin:** {cluster['fin']}")
+
+            st.write(
+                f"**Firma enzimática:** {cluster['firma_enzimatica']}"
+            )
+
+            genes = cluster["genes"]
+
+            st.write(f"**Genes candidatos:** {len(genes)}")
+
+            st.dataframe(
+                pd.DataFrame(
+                    genes,
+                    columns=[
+                        "gene_id",
+                        "protein_id",
+                        "tipo",
+                        "subfamilia",
+                        "inicio",
+                        "fin",
+                        "hebra",
+                        "identidad"
+                    ]
+                ),
+                use_container_width=True,
+                hide_index=True
+            )
 
     st.divider()
-
 
 else:
 
@@ -716,7 +769,7 @@ else:
             columna.metric(
                 nombre,
                 datos["conteo"],
-                f'{datos["coincidencia_ruta"]}% identidad promedio'
+                f'{datos["identidad_promedio"]}% identidad promedio'
             )
 
             columna.caption(
@@ -779,94 +832,90 @@ else:
 
 if modo == "Validar metodología":
 
-    st.header("2. Arquitectura genómica del clúster")
-
-    cluster = datos_prueba["clusters"][0]
-
-    st.write(
-        f"**{cluster['cluster_id']}** — "
-        f"{cluster['cromosoma']} | "
-        f"{cluster['inicio']:,} - {cluster['fin']:,} bp"
-    )
-
-    st.write(cluster["firma_enzimatica"])
-
-    gv = GenomeViz()
-
-    track = gv.add_feature_track(
-        name=cluster["cluster_id"],
-        segments=(cluster["inicio"], cluster["fin"])
-    )
-
-    track.add_sublabel()
+    st.header("4. Arquitectura genómica de los clústeres")
 
     colores = {
         "TPS": "#2E8B57",
         "OSC": "#9370DB",
-        "CYP": "#4682B4",
-        "AT": "#DAA520",
-        "PT": "#9370DB"
+        "CYP": "#4682B4"
     }
 
-    for gen in cluster["genes"]:
+    for cluster in datos_prueba["clusters"]:
 
-        inicio = gen["inicio"]
-        fin = gen["fin"]
+        st.subheader(cluster["cluster_id"])
 
-        hebra = 1 if gen["hebra"] == "+" else -1
-        color = colores.get(gen["tipo"], "#808080")
-
-        track.add_feature(
-            start=inicio,
-            end=fin,
-            strand=hebra,
-            plotstyle="bigarrow",
-            label=gen["gene_id"],
-            fc=color,
-            ec=color_bordes,
-            lw=0.8,
-            text_kws=dict(
-                rotation=0,
-                hpos="center",
-                size=8,
-                color=color_texto
-            )
+        st.write(
+            f"**Contig:** {cluster['cromosoma']} | "
+            f"**Región:** {cluster['inicio']:,} - "
+            f"{cluster['fin']:,} bp | "
+            f"**Tamaño:** {cluster['tamano_kb']} kb"
         )
 
-    fig = gv.plotfig()
-    fig.patch.set_alpha(0)
+        st.write(cluster["firma_enzimatica"])
 
-    for ax in fig.axes:
-        ax.patch.set_alpha(0)
-        ax.tick_params(colors=color_texto)
-        ax.xaxis.label.set_color(color_texto)
-        ax.yaxis.label.set_color(color_texto)
-        ax.title.set_color(color_texto)
+        gv = GenomeViz()
 
-        for spine in ax.spines.values():
-            spine.set_color(color_bordes)
+        track = gv.add_feature_track(
+            name=cluster["cluster_id"],
+            segments=(cluster["inicio"], cluster["fin"])
+        )
 
-        for texto in ax.texts:
-            texto.set_color(color_texto)
+        track.add_sublabel()
 
-    st.pyplot(fig, use_container_width=True)
-    plt.close(fig)
+        for gen in cluster["genes"]:
+
+            color = colores.get(gen["tipo"], "#808080")
+            hebra = 1 if gen["hebra"] == "+" else -1
+
+            track.add_feature(
+                start=gen["inicio"],
+                end=gen["fin"],
+       
+                strand=hebra,
+                plotstyle="bigarrow",
+                arrow_shaft_ratio=0.10,
+                label=gen["gene_id"],
+                fc=color,
+                ec=color_bordes,
+                lw=0.8,
+                text_kws=dict(
+                    rotation=0,
+                    hpos="center",
+                    size=8,
+                    color=color_texto
+                )
+            )
+
+        fig = gv.plotfig()
+        fig.patch.set_alpha(0)
+
+        for ax in fig.axes:
+            ax.patch.set_alpha(0)
+            ax.set_facecolor("none")
+            ax.tick_params(
+                    axis="both",
+                    colors=color_texto,
+                    labelcolor=color_texto
+            )
+            ax.tick_params(colors=color_texto)
+            ax.xaxis.label.set_color(color_texto)
+            ax.yaxis.label.set_color(color_texto)
+            ax.title.set_color(color_texto)
+
+            for spine in ax.spines.values():
+                spine.set_color(color_bordes)
+
+            for texto in ax.texts:
+                texto.set_color(color_texto)
+
+        st.pyplot(fig, use_container_width=True)
+        plt.close(fig)
 
     st.caption(
-        "Cada flecha representa un gen. Su orientación indica "
-        "la hebra (+ o -) y su color representa el tipo de enzima."
+        "Cada flecha representa un gen candidato. "
+        "La orientación indica la hebra y el color identifica "
+        "la categoría enzimática."
     )
-
-    st.markdown("""
-    **Leyenda:**
-
-    🟩 TPS: Terpeno sintasas
-
-    🟪 OSC: Oxidoescualeno ciclasa
-
-    🟦 CYP: Citocromos P450
-    """)
-    
 else:
 
     resultado = st.session_state.resultados_reales
@@ -885,150 +934,74 @@ else:
         )
 
     else:
+
         st.header("4. Arquitectura genómica de los clústeres")
 
-        from matplotlib.patches import FancyArrowPatch, Patch
-
         colores = {
-            "TPS": "#2ECC71",
-            "OSC": "#BB86FC",
-            "CYP": "#4EA8DE",
+            "TPS": "#2E8B57",
+            "OSC": "#9370DB",
+            "CYP": "#4682B4"
         }
-        color_etiqueta = "#F8FAFC"
-        color_eje = "#94A3B8"
 
-        for idx_cluster, cluster in enumerate(resultado["clusters"]):
-            inicio_bgc = cluster["inicio"]
-            fin_bgc = cluster["fin"]
-            longitud_kb = max((fin_bgc - inicio_bgc) / 1000.0, 0.1)
-            genes_ordenados = sorted(cluster["genes"], key=lambda g: g["inicio"])
+        for cluster in resultado["clusters"]:
 
             st.subheader(cluster["cluster_id"])
+
             st.write(
                 f"**Contig:** {cluster['cromosoma']} | "
-                f"**Región:** {inicio_bgc:,} - {fin_bgc:,} bp | "
+                f"**Región:** {cluster['inicio']:,} - "
+                f"{cluster['fin']:,} bp | "
                 f"**Tamaño:** {cluster['tamano_kb']} kb"
             )
+
             st.write(cluster["firma_enzimatica"])
 
-            fig, ax = plt.subplots(figsize=(10, 2.6))
-            fig.patch.set_alpha(0)
-            ax.patch.set_alpha(0)
+            gv = GenomeViz()
 
-            # Línea base del clúster en kb relativos
-            ax.plot([0, longitud_kb], [0, 0], color=color_eje, linewidth=2, zorder=1)
-
-            for idx_gen, gen in enumerate(genes_ordenados):
-                x_start = (gen["inicio"] - inicio_bgc) / 1000.0
-                x_end = (gen["fin"] - inicio_bgc) / 1000.0
-
-                hebra_raw = str(gen.get("hebra", gen.get("strand", "+"))).strip()
-                hebra = -1 if hebra_raw == "-" else 1
-
-                tipo_enzima = str(
-                    gen.get("tipo") or gen.get("categoria") or "GEN"
-                ).upper()
-                color = colores.get(tipo_enzima, "#9CA3AF")
-
-                gen_label = (
-                    gen.get("protein_id")
-                    or gen.get("gene_id")
-                    or gen.get("id")
-                    or f"Gen_{idx_gen + 1}"
-                )
-
-                min_ancho_kb = max(longitud_kb * 0.08, 1.2)
-                if abs(x_end - x_start) < min_ancho_kb:
-                    if hebra == 1:
-                        x_end = min(longitud_kb, x_start + min_ancho_kb)
-                    else:
-                        x_start = max(0.0, x_end - min_ancho_kb)
-
-                flecha = FancyArrowPatch(
-                    (x_start, 0) if hebra == 1 else (x_end, 0),
-                    (x_end, 0) if hebra == 1 else (x_start, 0),
-                    arrowstyle="-|>,head_length=8,head_width=5",
-                    color=color,
-                    linewidth=2.5,
-                    zorder=3,
-                )
-                ax.add_patch(flecha)
-
-                y_text = 0.28 if idx_gen % 2 == 0 else -0.34
-                va_align = "bottom" if y_text > 0 else "top"
-
-                pct_val = (
-                    gen.get("identidad_blast")
-                    if gen.get("identidad_blast") is not None
-                    else gen.get("identidad_pct")
-                )
-                ident = f" ({float(pct_val):.1f}%)" if pct_val is not None else ""
-
-                ax.text(
-                    (x_start + x_end) / 2,
-                    y_text,
-                    f"{tipo_enzima}{ident}\n{gen_label}",
-                    ha="center",
-                    va=va_align,
-                    fontsize=9,
-                    color=color_etiqueta,
-                    fontweight="bold",
-                )
-
-            if len(genes_ordenados) >= 2:
-                gap_kb = (genes_ordenados[1]["inicio"] - genes_ordenados[0]["fin"]) / 1000.0
-                mid_kb = (
-                    ((genes_ordenados[0]["fin"] - inicio_bgc) / 1000.0)
-                    + ((genes_ordenados[1]["inicio"] - inicio_bgc) / 1000.0)
-                ) / 2.0
-                if gap_kb >= 0:
-                    ax.annotate(
-                        f"Separación: {gap_kb:.1f} kb (<150 kb)",
-                        xy=(mid_kb, 0.02),
-                        xytext=(mid_kb, 0.14),
-                        ha="center",
-                        va="bottom",
-                        fontsize=8.5,
-                        fontweight="bold",
-                        color="#FBBF24",
-                        bbox=dict(
-                            boxstyle="round,pad=0.2",
-                            facecolor="#272112",
-                            edgecolor="#FBBF24",
-                            linewidth=0.7,
-                        ),
-                    )
-
-            ax.set_xlim(-longitud_kb * 0.03, longitud_kb * 1.03)
-            ax.set_ylim(-0.75, 0.75)
-            ax.set_yticks([])
-            ax.set_xlabel(
-                "Posición relativa en el clúster (kb)",
-                color=color_etiqueta,
-                fontsize=9.5,
+            track = gv.add_feature_track(
+                name=cluster["cluster_id"],
+                segments=(cluster["inicio"], cluster["fin"])
             )
-            ax.tick_params(axis="x", colors=color_etiqueta, labelsize=8.5)
 
-            for spine in ["top", "left", "right"]:
-                ax.spines[spine].set_visible(False)
-            ax.spines["bottom"].set_color(color_eje)
+            track.add_sublabel()
 
-            if idx_cluster == 0:
-                leyenda_items = [
-                    Patch(facecolor=colores["CYP"], label="CYP (Citocromo P450)"),
-                    Patch(facecolor=colores["TPS"], label="TPS (Terpeno sintasa)"),
-                    Patch(facecolor=colores["OSC"], label="OSC (Oxidoescualeno ciclasa)"),
-                ]
-                ax.legend(
-                    handles=leyenda_items,
-                    loc="upper right",
-                    frameon=True,
-                    framealpha=0.95,
-                    facecolor="#1E293B",
-                    edgecolor=color_eje,
-                    fontsize=8.0,
-                    labelcolor=color_etiqueta,
+            for gen in cluster["genes"]:
+
+                color = colores.get(gen["tipo"], "#808080")
+                hebra = 1 if gen["hebra"] == "+" else -1
+
+                track.add_feature(
+                    start=gen["inicio"],
+                    end=gen["fin"],
+                    strand=hebra,
+                    plotstyle="bigarrow",
+                    label=gen["gene_id"],
+                    fc=color,
+                    ec=color_bordes,
+                    lw=0.8,
+                    text_kws=dict(
+                        rotation=0,
+                        hpos="center",
+                        size=8,
+                        color=color_texto
+                    )
                 )
+
+            fig = gv.plotfig()
+            fig.patch.set_facecolor(color_fondo_grafico)
+
+            for ax in fig.axes:
+                ax.set_facecolor(color_fondo_grafico)
+                ax.tick_params(colors=color_texto)
+                ax.xaxis.label.set_color(color_texto)
+                ax.yaxis.label.set_color(color_texto)
+                ax.title.set_color(color_texto)
+
+                for spine in ax.spines.values():
+                    spine.set_color(color_bordes)
+
+                for texto in ax.texts:
+                    texto.set_color(color_texto)
 
             st.pyplot(fig, use_container_width=True)
             plt.close(fig)
@@ -1038,6 +1011,8 @@ else:
             "La orientación indica la hebra y el color identifica "
             "la categoría enzimática."
         )
+
+st.divider()
 # =====================================================
 # GRÁFICO DE GENES
 # =====================================================
