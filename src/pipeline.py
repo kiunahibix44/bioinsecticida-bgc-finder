@@ -18,16 +18,30 @@ def run_pipeline(
     Ejecuta el flujo bioinformático completo (HMMER -> BLASTp -> Colocalización GFF3 -> Scoring)
     y retorna el diccionario estructurado para la interfaz en Streamlit.
     """
-    # Paso 1: Filtro HMMER (Dominios Pfam PF01397, PF03936, PF00067)
-    hmmer_res = run_hmmer_filter(faa_path=faa_path, evalue_cutoff=evalue_cutoff)
-    tps_ids = hmmer_res["TPS"]
-    cyp_ids = hmmer_res["CYP"]
-    todos_candidatos = list(set(tps_ids + cyp_ids))
+        # Paso 1: Identificación de proteínas candidatas mediante HMMER
+    hmmer_res = run_hmmer_filter(
+        faa_path=faa_path,
+        evalue_cutoff=evalue_cutoff
+    )
 
-    # Mapear categoría HMMER por ID para conservarla tras BLASTp
+    if not hmmer_res["TPS"] and not hmmer_res["OSC"] and not hmmer_res["CYP"]:
+        raise ValueError(
+            "HMMER no encontró proteínas candidatas TPS, OSC o CYP "
+            "en el proteoma proporcionado."
+        )
+    # Paso 1: Filtro HMMER (Dominios Pfam PF01397, PF03936, PF00067)
+    tps_ids = hmmer_res["TPS"]
+    osc_ids = hmmer_res.get("OSC", [])
+    cyp_ids = hmmer_res["CYP"]
+
+    todos_candidatos = list(set(tps_ids + osc_ids + cyp_ids))
+
+    # Mapear categoría HMMER por proteína
     cat_map = {}
     for pid in tps_ids:
         cat_map[pid] = "TPS"
+    for pid in osc_ids:
+        cat_map[pid] = "OSC"
     for pid in cyp_ids:
         cat_map[pid] = "CYP"
 
@@ -43,8 +57,14 @@ def run_pipeline(
         df_blast["categoria"] = df_blast["protein_id"].map(cat_map).fillna("TPS")
         # Umbral asimétrico: Enzima ancla TPS/OSC exige >= identity_cutoff (65%), CYP decorador >= 38%
         df_blast = df_blast[
-            ((df_blast["categoria"] == "TPS") & (df_blast["identidad"] >= identity_cutoff)) |
-            ((df_blast["categoria"] == "CYP") & (df_blast["identidad"] >= 38.0))
+            (
+                (df_blast["categoria"].isin(["TPS", "OSC"])) &
+                (df_blast["identidad"] >= identity_cutoff)
+            ) |
+            (
+                (df_blast["categoria"] == "CYP") &
+                (df_blast["identidad"] >= 38.0)
+            )
         ].copy()
 
     # Paso 3: Colocalización Espacial en .gff3 (Ventana <= 150 kb y co-ocurrencia TPS + CYP)
@@ -57,18 +77,27 @@ def run_pipeline(
     # Paso 4: Evaluación de Potencial Bioinsecticida
     evaluacion = evaluate_bioinsecticide_potential(hmmer_res, df_blast, clusters)
 
-    # Calcular métricas resumen para las tarjetas superiores de Streamlit
-    tps_subfam = (
-        df_blast[df_blast["categoria"] == "TPS"]["subfamilia"].mode()[0]
-        if not df_blast[df_blast["categoria"] == "TPS"].empty else "N/A"
-    )
-    cyp_subfam = (
-        df_blast[df_blast["categoria"] == "CYP"]["subfamilia"].mode()[0]
-        if not df_blast[df_blast["categoria"] == "CYP"].empty else "N/A"
-    )
+    # Clasificar los resultados BLAST según la categoría identificada por HMMER
+    df_blast["categoria"] = df_blast["protein_id"].map(cat_map)
 
-    tps_ident = round(float(df_blast[df_blast["categoria"] == "TPS"]["identidad"].mean()), 1) if not df_blast[df_blast["categoria"] == "TPS"].empty else 0.0
-    cyp_ident = round(float(df_blast[df_blast["categoria"] == "CYP"]["identidad"].mean()), 1) if not df_blast[df_blast["categoria"] == "CYP"].empty else 0.0
+    # Separar resultados por categoría enzimática
+    df_tps = df_blast[df_blast["categoria"] == "TPS"]
+    df_osc = df_blast[df_blast["categoria"] == "OSC"]
+    df_cyp = df_blast[df_blast["categoria"] == "CYP"]
+
+    # Calcular métricas reales de cada categoría
+    def resumen_categoria(df):
+        return {
+            "conteo": len(df),
+            "coincidencia_ruta": (
+                round(float(df["identidad"].mean()), 1)
+                if not df.empty else 0.0
+            ),
+            "subfamilia_dominante": (
+                df["subfamilia"].mode().iloc[0]
+                if not df.empty else "N/A"
+            )
+        }
 
     return {
         "metadata": {
@@ -78,21 +107,9 @@ def run_pipeline(
             "total_bgcs": len(clusters)
         },
         "resumen_enzimas": {
-            "TPS": {
-                "conteo": len(tps_ids),
-                "coincidencia_ruta": tps_ident,
-                "subfamilia_dominante": tps_subfam
-            },
-            "CYP": {
-                "conteo": len(cyp_ids),
-                "coincidencia_ruta": cyp_ident,
-                "subfamilia_dominante": cyp_subfam
-            },
-            "PT": {
-                "conteo": max(1, len(tps_ids) // 4) if tps_ids else 0,
-                "coincidencia_ruta": 95.0 if tps_ids else 0.0,
-                "subfamilia_dominante": "Precursores GPP/FPP"
-            }
+            "TPS": resumen_categoria(df_tps),
+            "OSC": resumen_categoria(df_osc),
+            "CYP": resumen_categoria(df_cyp)
         },
         "clusters": clusters,
         "evaluacion": evaluacion

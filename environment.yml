@@ -1,4 +1,4 @@
-name: bgc_finder
+name: phytoscan
 channels:
   - conda-forge
   - defaults
@@ -6,7 +6,10 @@ dependencies:
   - python=3.10
   - biopython
   - pandas
+  - matplotlib
   - streamlit
+  - hmmer
+  - blast
   - pip
   - pip:
       - pygenomeviz
