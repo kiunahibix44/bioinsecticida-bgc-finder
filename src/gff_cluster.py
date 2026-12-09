@@ -1,59 +1,93 @@
 from pathlib import Path
 import pandas as pd
 
+from pathlib import Path
+import pandas as pd
+
+
 def parse_gff3_coordinates(gff_path: str, target_protein_ids: set) -> pd.DataFrame:
     """
-    Lee un archivo .gff3 y extrae cromosoma, inicio, fin y hebra (+/-)
+    Lee un archivo .gff / .gff3 y extrae cromosoma, inicio, fin y hebra (+/-)
     para los IDs de proteínas que sobrevivieron a HMMER y BLASTp.
     """
     gff_file = Path(gff_path)
     if not gff_file.exists():
         raise FileNotFoundError(f"No se encontró el archivo GFF3: {gff_path}")
 
+    target_set = {str(x).strip() for x in target_protein_ids if str(x).strip()}
+    if not target_set:
+        return pd.DataFrame(
+            columns=["protein_id", "gene_id", "cromosoma", "inicio", "fin", "hebra"]
+        )
+
     records = {}
-    with open(gff_file, "r", encoding="utf-8") as f:
+    with open(gff_file, "r", encoding="utf-8", errors="replace") as f:
         for line in f:
             if line.startswith("#") or not line.strip():
                 continue
-            parts = line.strip().split("\t")
+            parts = line.rstrip("\r\n").split("\t")
             if len(parts) < 9:
                 continue
 
             seqid, _, feature_type, start, end, _, strand, _, attributes = parts
-            # Buscamos principalmente en CDS o mRNA donde NCBI/Phytozome anotan el protein_id
             if feature_type not in ("CDS", "mRNA", "gene"):
                 continue
 
-            # Parsear atributos clave=valor de la columna 9
+            # Parsear atributos clave=valor de forma insensible a mayúsculas en la clave
             attr_dict = {}
             for item in attributes.split(";"):
                 if "=" in item:
                     k, v = item.split("=", 1)
-                    attr_dict[k.strip()] = v.strip()
+                    attr_dict[k.strip().lower()] = v.strip().strip('"').strip("'")
 
-            # Buscar coincidencia con alguno de nuestros IDs candidatos
+            # Claves habituales en NCBI, GFF3 estándar y GWH (NGDC)
+            candidate_keys = (
+                "protein_accession",
+                "protein_id",
+                "id",
+                "name",
+                "parent_accession",
+                "parent",
+                "transcript_id",
+                "gene_id",
+            )
+
             matched_id = None
-            for key in ("protein_id", "ID", "Name", "Parent"):
-                val = attr_dict.get(key, "")
-                # Limpiar prefijos comunes como 'cds-' o 'rna-'
-                clean_val = val.replace("cds-", "").replace("rna-", "")
-                if val in target_protein_ids:
-                    matched_id = val
-                    break
-                if clean_val in target_protein_ids:
-                    matched_id = clean_val
+            for key in candidate_keys:
+                raw_val = attr_dict.get(key, "")
+                if not raw_val:
+                    continue
+                for token in raw_val.split(","):
+                    token = token.strip()
+                    clean_token = (
+                        token.replace("cds-", "")
+                        .replace("rna-", "")
+                        .replace("gene-", "")
+                    )
+                    if token in target_set:
+                        matched_id = token
+                        break
+                    if clean_token in target_set:
+                        matched_id = clean_token
+                        break
+                if matched_id:
                     break
 
             if matched_id:
-                start_int = int(start)
-                end_int = int(end)
+                s_val = int(start)
+                e_val = int(end)
+                start_int = min(s_val, e_val)
+                end_int = max(s_val, e_val)
+
                 gene_id = (
                     attr_dict.get("gene")
                     or attr_dict.get("locus_tag")
                     or attr_dict.get("gene_id")
+                    or attr_dict.get("parent_accession")
+                    or attr_dict.get("parent")
                     or matched_id
                 )
-                # Si una proteína tiene varios exones (CDS), expandir al rango completo del gen
+
                 if matched_id not in records:
                     records[matched_id] = {
                         "protein_id": matched_id,
@@ -61,7 +95,7 @@ def parse_gff3_coordinates(gff_path: str, target_protein_ids: set) -> pd.DataFra
                         "cromosoma": seqid,
                         "inicio": start_int,
                         "fin": end_int,
-                        "hebra": strand
+                        "hebra": strand,
                     }
                 else:
                     records[matched_id]["inicio"] = min(
@@ -70,20 +104,16 @@ def parse_gff3_coordinates(gff_path: str, target_protein_ids: set) -> pd.DataFra
                     records[matched_id]["fin"] = max(
                         records[matched_id]["fin"], end_int
                     )
-
                     if gene_id != matched_id:
                         records[matched_id]["gene_id"] = gene_id
 
     if not records:
         return pd.DataFrame(
-            columns=[
-                "protein_id", "gene_id", "cromosoma",
-                "inicio", "fin", "hebra"
-            ]
+            columns=["protein_id", "gene_id", "cromosoma", "inicio", "fin", "hebra"]
         )
 
     return pd.DataFrame(list(records.values()))
-
+    
 def find_biosynthetic_clusters(
     gff_path: str,
     df_candidates: pd.DataFrame,

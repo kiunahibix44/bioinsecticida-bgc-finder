@@ -760,11 +760,10 @@ else:
 
                     if genes:
                         st.write(f"**Genes candidatos:** {len(genes)}")
-                        st.dataframe(
-                            pd.DataFrame(genes),
-                            use_container_width=True,
-                            hide_index=True
-                        )
+                        df_genes = pd.DataFrame(genes)
+                        if "isoformas" in df_genes.columns:
+                            df_genes = df_genes.drop(columns=["isoformas"])
+                        st.dataframe(df_genes, use_container_width=True, hide_index=True)
 
         else:
 
@@ -867,7 +866,7 @@ if modo == "Validar metodología":
 
     🟦 CYP: Citocromos P450
     """)
-
+    
 else:
 
     resultado = st.session_state.resultados_reales
@@ -895,8 +894,8 @@ else:
             "OSC": "#BB86FC",
             "CYP": "#4EA8DE",
         }
-        color_etiqueta = color_texto if "color_texto" in locals() else "#F8FAFC"
-        color_eje = color_bordes if "color_bordes" in locals() else "#94A3B8"
+        color_etiqueta = "#F8FAFC"
+        color_eje = "#94A3B8"
 
         for idx_cluster, cluster in enumerate(resultado["clusters"]):
             inicio_bgc = cluster["inicio"]
@@ -922,10 +921,22 @@ else:
             for idx_gen, gen in enumerate(genes_ordenados):
                 x_start = (gen["inicio"] - inicio_bgc) / 1000.0
                 x_end = (gen["fin"] - inicio_bgc) / 1000.0
-                hebra = 1 if gen["hebra"] == "+" else -1
-                color = colores.get(gen["tipo"], "#9CA3AF")
 
-                # Ancho mínimo visual para que la flecha siempre sea legible
+                hebra_raw = str(gen.get("hebra", gen.get("strand", "+"))).strip()
+                hebra = -1 if hebra_raw == "-" else 1
+
+                tipo_enzima = str(
+                    gen.get("tipo") or gen.get("categoria") or "GEN"
+                ).upper()
+                color = colores.get(tipo_enzima, "#9CA3AF")
+
+                gen_label = (
+                    gen.get("protein_id")
+                    or gen.get("gene_id")
+                    or gen.get("id")
+                    or f"Gen_{idx_gen + 1}"
+                )
+
                 min_ancho_kb = max(longitud_kb * 0.08, 1.2)
                 if abs(x_end - x_start) < min_ancho_kb:
                     if hebra == 1:
@@ -945,15 +956,18 @@ else:
 
                 y_text = 0.28 if idx_gen % 2 == 0 else -0.34
                 va_align = "bottom" if y_text > 0 else "top"
-                ident = (
-                    f" ({gen['identidad_pct']:.1f}%)"
-                    if gen.get("identidad_pct") is not None
-                    else ""
+
+                pct_val = (
+                    gen.get("identidad_blast")
+                    if gen.get("identidad_blast") is not None
+                    else gen.get("identidad_pct")
                 )
+                ident = f" ({float(pct_val):.1f}%)" if pct_val is not None else ""
+
                 ax.text(
                     (x_start + x_end) / 2,
                     y_text,
-                    f"{gen['tipo']}{ident}\n{gen['gene_id']}",
+                    f"{tipo_enzima}{ident}\n{gen_label}",
                     ha="center",
                     va=va_align,
                     fontsize=9,
@@ -961,7 +975,6 @@ else:
                     fontweight="bold",
                 )
 
-            # Separación entre genes consecutivos (si hay al menos 2)
             if len(genes_ordenados) >= 2:
                 gap_kb = (genes_ordenados[1]["inicio"] - genes_ordenados[0]["fin"]) / 1000.0
                 mid_kb = (
@@ -1013,7 +1026,7 @@ else:
                     framealpha=0.95,
                     facecolor="#1E293B",
                     edgecolor=color_eje,
-                    fontsize=8.,
+                    fontsize=8.0,
                     labelcolor=color_etiqueta,
                 )
 
@@ -1025,7 +1038,6 @@ else:
             "La orientación indica la hebra y el color identifica "
             "la categoría enzimática."
         )
-
 # =====================================================
 # GRÁFICO DE GENES
 # =====================================================
