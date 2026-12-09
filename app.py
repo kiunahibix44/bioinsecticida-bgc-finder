@@ -283,7 +283,7 @@ if modo == "Analizar una planta":
 else:
     st.sidebar.subheader("Genomas de referencia")
     st.sidebar.caption(
-        "Utiliza estos genomas para comprobar el funcionamiento "
+        "Utiliza este genomas para comprobar el funcionamiento "
         "de la metodología de PhytoScan."
     )
 
@@ -354,7 +354,7 @@ if modo == "Analizar una planta":
 
     if archivo_gff is None:
         st.sidebar.info(
-            "Sin GFF3: se podrá realizar únicamente "
+            "Sin GFF3: no se podrá realizar "
             "la etapa de análisis de proteínas."
         )
     elif not ya_validado:
