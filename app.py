@@ -270,60 +270,60 @@ if modo == "Analizar una planta":
         "Carga el proteoma (.faa) y la anotación genómica (.gff3) "
         "correspondientes a la misma especie."
     )
-
-especie = st.sidebar.text_input(
+    
+    especie = st.sidebar.text_input(
     "Nombre científico de la especie",
     placeholder="Ej. Citrus sinensis"
-)
+    )
 
 else:
-st.sidebar.subheader("Genomas de referencia")
-st.sidebar.caption(
-"Utiliza este genoma para comprobar el funcionamiento "
-"de la metodología de PhytoScan."
-)
-
-especie = st.sidebar.selectbox(
-    "Seleccionar genoma de referencia",
-    ["Citrus"]
-)
+    st.sidebar.subheader("Genomas de referencia")
+    st.sidebar.caption(
+        "Utiliza este genoma para comprobar el funcionamiento "
+        "de la metodología de PhytoScan."
+    )
+    
+    especie = st.sidebar.selectbox(
+        "Seleccionar genoma de referencia",
+        ["Citrus"]
+    )
 
 archivo_faa = st.sidebar.file_uploader(
-"Proteoma (.faa)",
-type=["faa", "fasta"]
+    "Proteoma (.faa)",
+    type=["faa", "fasta"]
 )
 
 archivo_gff = st.sidebar.file_uploader(
-"Anotación genómica (.gff3)",
-type=["gff3", "gff"]
+    "Anotación genómica (.gff3)",
+    type=["gff3", "gff"]
 )
 
-Limpiar resultados/validación previa si cambian los archivos cargados
+#Limpiar resultados/validación previa si cambian los archivos cargados
 
 firma_entrada = (
-modo,
-getattr(archivo_faa, "name", None),
-getattr(archivo_faa, "size", None),
-getattr(archivo_gff, "name", None),
-getattr(archivo_gff, "size", None),
+    modo,
+    getattr(archivo_faa, "name", None),
+    getattr(archivo_faa, "size", None),
+    getattr(archivo_gff, "name", None),
+    getattr(archivo_gff, "size", None),
 )
 
 if st.session_state.get("firma_entrada_actual") != firma_entrada:
-st.session_state["firma_entrada_actual"] = firma_entrada
-st.session_state.resultados_reales = None
-st.session_state.validacion_archivos = {
-"fasta_valido": False,
-"gff_valido": False,
-"total_proteinas": 0,
-"filas_validas": 0,
-"validado": False,
-}
+    st.session_state["firma_entrada_actual"] = firma_entrada
+    st.session_state.resultados_reales = None
+    st.session_state.validacion_archivos = {
+        "fasta_valido": False,
+        "gff_valido": False,
+        "total_proteinas": 0,
+        "filas_validas": 0,
+        "validado": False,
+    }
 
-=====================================================
+#=====================================================
 
-ESTADO DE CARGA (SIN LEER CONTENIDO HASTA EJECUTAR)
+#ESTADO DE CARGA (SIN LEER CONTENIDO HASTA EJECUTAR)
 
-=====================================================
+#=====================================================
 
 val_actual = st.session_state.validacion_archivos
 fasta_valido = val_actual["fasta_valido"]
@@ -335,42 +335,41 @@ ya_validado = val_actual["validado"]
 puede_ejecutar = (archivo_faa is not None) and bool(especie.strip())
 
 if modo == "Analizar una planta":
-st.sidebar.markdown("Estado de archivos")
-
-if archivo_faa is None:
-    st.sidebar.warning("Carga el proteoma (.faa).")
-elif not ya_validado:
-    st.sidebar.info(
-        f"Proteoma cargado: `{archivo_faa.name}` "
-        "(se validará al ejecutar el análisis)."
-    )
-else:
-    if total_proteinas == 0 or not fasta_valido:
-        st.sidebar.error("El archivo FASTA no tiene un formato válido.")
-    else:
-        st.sidebar.success(
-            f"FASTA válido: {total_proteinas:,} proteínas."
-        )
-
-if archivo_gff is None:
-    st.sidebar.info(
-        "Sin GFF3: no se podrá realizar "
-        "la etapa de análisis de proteínas."
-    )
-elif not ya_validado:
-    st.sidebar.info(
-        f"Anotación cargada: `{archivo_gff.name}` "
-        "(se validará al ejecutar el análisis)."
-    )
-else:
-    if filas_validas == 0 or not gff_valido:
-        st.sidebar.error(
-            "El archivo GFF3 no tiene un formato válido."
+    st.sidebar.markdown("Estado de archivos")
+    
+    if archivo_faa is None:
+        st.sidebar.warning("Carga el proteoma (.faa).")
+    elif not ya_validado:
+        st.sidebar.info(
+            f"Proteoma cargado: `{archivo_faa.name}` "
+            "(se validará al ejecutar el análisis)."
         )
     else:
-        st.sidebar.success(
-            f"GFF3 válido: {filas_validas} registros revisados."
+        if total_proteinas == 0 or not fasta_valido:
+            st.sidebar.error("El archivo FASTA no tiene un formato válido.")
+        else:
+            st.sidebar.success(
+                f"FASTA válido: {total_proteinas:,} proteínas."
+            )
+    if archivo_gff is None:
+        st.sidebar.info(
+            "Sin GFF3: no se podrá realizar "
+            "la etapa de análisis de proteínas."
         )
+    elif not ya_validado:
+        st.sidebar.info(
+            f"Anotación cargada: `{archivo_gff.name}` "
+            "(se validará al ejecutar el análisis)."
+        )
+    else:
+        if filas_validas == 0 or not gff_valido:
+            st.sidebar.error(
+                "El archivo GFF3 no tiene un formato válido."
+            )
+        else:
+            st.sidebar.success(
+                f"GFF3 válido: {filas_validas} registros revisados."
+            )
 
 st.sidebar.info(
 "Actualmente se muestran datos simulados para "
