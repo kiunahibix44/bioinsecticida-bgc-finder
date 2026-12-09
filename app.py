@@ -283,7 +283,7 @@ if modo == "Analizar una planta":
 else:
     st.sidebar.subheader("Genomas de referencia")
     st.sidebar.caption(
-        "Utiliza este genomas para comprobar el funcionamiento "
+        "Utiliza este genoma para comprobar el funcionamiento "
         "de la metodología de PhytoScan."
     )
 
