@@ -22,117 +22,112 @@ if "validacion_archivos" not in st.session_state:
     }
 
 =====================================================
-
 FUNCIONES DE VALIDACIÓN Y RECUPERACIÓN PROTEICA
-
 =====================================================
 
 def validar_proteoma_faa(archivo):
-archivo.seek(0)
-total = 0
-secuencia_actual = False
-valido = True
+    archivo.seek(0)
+    total = 0
+    secuencia_actual = False
+    valido = True
 
-for linea in archivo:
-    linea = linea.strip()
+    for linea in archivo:
+        linea = linea.strip()
 
-    if not linea:
-        continue
+        if not linea:
+            continue
 
-    if linea.startswith(b">"):
-        if total > 0 and not secuencia_actual:
-            valido = False
+        if linea.startswith(b">"):
+            if total > 0 and not secuencia_actual:
+                valido = False
 
-        total += 1
-        secuencia_actual = False
-    else:
-        if total == 0:
-            valido = False
-            break
+            total += 1
+            secuencia_actual = False
+        else:
+            if total == 0:
+                valido = False
+                break
 
-        if not all(
-            chr(caracter).isalpha() or caracter in b"*-."
-            for caracter in linea
-        ):
-            valido = False
-            break
+            if not all(
+                chr(caracter).isalpha() or caracter in b"*-."
+                for caracter in linea
+            ):
+                valido = False
+                break
 
-        secuencia_actual = True
-
-if total > 0 and not secuencia_actual:
+            secuencia_actual = True
+    if total > 0 and not secuencia_actual:
     valido = False
-
-if total == 0:
+    
+    if total == 0:
     valido = False
-
-archivo.seek(0)
-return valido, total
+    
+    archivo.seek(0)
+    return valido, total
 
 def validar_anotacion_gff(archivo, max_muestra=100):
-if archivo is None:
-return True, 0
-
-archivo.seek(0)
-filas_revisadas = 0
-filas_validas = 0
-valido = True
-
-for linea in archivo:
-    try:
-        linea = linea.decode("utf-8").strip()
-    except UnicodeDecodeError:
-        valido = False
-        break
-
-    if not linea or linea.startswith("#"):
-        continue
-
-    columnas = linea.split("\t")
-    filas_revisadas += 1
-
-    if len(columnas) != 9:
-        valido = False
-        break
-
-    try:
-        inicio = int(columnas[3])
-        fin = int(columnas[4])
-
-        if inicio < 1 or fin < inicio:
+    if archivo is None:
+        return True, 0
+        
+    archivo.seek(0)
+    filas_revisadas = 0
+    filas_validas = 0
+    valido = True
+    
+    for linea in archivo:
+        try:
+            linea = linea.decode("utf-8").strip()
+        except UnicodeDecodeError:
             valido = False
             break
-    except ValueError:
+            
+        if not linea or linea.startswith("#"):
+            continue
+        columnas = linea.split("\t")
+        filas_revisadas += 1
+        
+        if len(columnas) != 9:
+            valido = False
+            break
+        
+        try:
+            inicio = int(columnas[3])
+            fin = int(columnas[4])
+            
+            if inicio < 1 or fin < inicio:
+                valido = False
+                break
+        except ValueError:
+            valido = False
+            break
+
+        filas_validas += 1
+
+        if filas_revisadas >= max_muestra:
+            break
+
+    if filas_validas == 0:
         valido = False
-        break
 
-    filas_validas += 1
+    archivo.seek(0)
+    return valido, filas_validas
 
-    if filas_revisadas >= max_muestra:
-        break
-
-if filas_validas == 0:
-    valido = False
-
-archivo.seek(0)
-return valido, filas_validas
 
 def generar_fasta(ruta_faa, identificadores):
+    identificadores = set(identificadores)
+    secuencias = []
 
-identificadores = set(identificadores)
-secuencias = []
+    for registro in SeqIO.parse(ruta_faa, "fasta"):
+        if registro.id in identificadores:
+            secuencias.append(registro)
 
-for registro in SeqIO.parse(ruta_faa, "fasta"):
-    if registro.id in identificadores:
-        secuencias.append(registro)
+    encontrados = {registro.id for registro in secuencias}
+    no_encontrados = sorted(identificadores - encontrados)
 
-encontrados = {registro.id for registro in secuencias}
-no_encontrados = sorted(identificadores - encontrados)
+    salida = io.StringIO()
+    SeqIO.write(secuencias, salida, "fasta")
 
-salida = io.StringIO()
-SeqIO.write(secuencias, salida, "fasta")
-
-return salida.getvalue(), no_encontrados
-
+    return salida.getvalue(), no_encontrados
 =====================================================
 
 CONFIGURACIÓN GENERAL
