@@ -1016,24 +1016,24 @@ if modo == "Validar metodología":
 
     datos_csv = [
         {
-            "especie": metadata["especie"],
-            "archivo_proteoma": metadata["archivo_faa"],
-            "total_bgcs": metadata["total_bgcs"],
-            "potencial_bioinsecticida": evaluacion["potencial_porcentaje"],
-            "nivel_potencial": evaluacion["nivel_riesgo_etiqueta"],
-            "clase_compuesto": evaluacion["clase_compuesto"],
-            "nivel_confianza": evaluacion["nivel_confianza"],
-            "cluster": cluster["cluster_id"],
-            "cromosoma": cluster["cromosoma"],
-            "firma_enzimatica": cluster["firma_enzimatica"],
-            "gen": gen["gene_id"],
-            "tipo": gen["tipo"],
-            "subfamilia": gen["subfamilia"],
-            "inicio": gen["inicio"],
-            "fin": gen["fin"],
-            "hebra": gen["hebra"]
+            "especie": metadata.get("especie", especie),
+            "archivo_proteoma": metadata.get("archivo_faa", ""),
+            "total_bgcs": metadata.get("total_bgcs", 0),
+            "potencial_bioinsecticida": evaluacion.get("potencial_porcentaje", 0),
+            "nivel_potencial": evaluacion.get("nivel_riesgo_etiqueta", ""),
+            "clase_compuesto": evaluacion.get("clase_compuesto", ""),
+            "nivel_confianza": evaluacion.get("nivel_confianza", ""),
+            "cluster": cluster.get("cluster_id", ""),
+            "cromosoma": cluster.get("cromosoma", ""),
+            "firma_enzimatica": cluster.get("firma_enzimatica", ""),
+            "gen": gen.get("gene_id", ""),
+            "tipo": gen.get("tipo", ""),
+            "subfamilia": gen.get("subfamilia", ""),
+            "inicio": gen.get("inicio", ""),
+            "fin": gen.get("fin", ""),
+            "hebra": gen.get("hebra", "")
         }
-        for gen in cluster["genes"]
+        for gen in cluster.get("genes", [])
     ]
 
     archivo_csv = pd.DataFrame(datos_csv).to_csv(index=False)
@@ -1053,8 +1053,8 @@ if modo == "Validar metodología":
     )
 
     st.caption(
-    "El CSV corresponde a datos de demostración, "
-    "no a resultados reales del pipeline."
+        "El CSV corresponde a datos de demostración, "
+        "no a resultados reales del pipeline."
     )
 
 else:
@@ -1070,49 +1070,52 @@ else:
 
     else:
 
-        metadata = resultado["metadata"]
-        evaluacion = resultado["evaluacion"]
-        clusters = resultado["clusters"]
+        metadata = resultado.get("metadata", {})
+        evaluacion = resultado.get("evaluacion", {})
+        clusters = resultado.get("clusters", [])
 
         filas_csv = []
 
         for cluster in clusters:
 
-            for gen in cluster["genes"]:
+            for gen in cluster.get("genes", []):
+
+                gen_id = gen.get("gene_id") or gen.get("protein_id") or ""
+                prot_id = gen.get("protein_id") or gen.get("gene_id") or ""
 
                 filas_csv.append({
-                    "especie": metadata["especie"],
-                    "archivo_proteoma": metadata["archivo_faa"],
-                    "total_bgcs": metadata["total_bgcs"],
-                    "potencial_estimado": evaluacion["potencial_porcentaje"],
-                    "nivel_potencial": evaluacion["nivel_riesgo_etiqueta"],
-                    "clase_compuesto": evaluacion["clase_compuesto"],
-                    "confianza": evaluacion["nivel_confianza"],
-                    "cluster": cluster["cluster_id"],
-                    "cromosoma": cluster["cromosoma"],
-                    "inicio_cluster": cluster["inicio"],
-                    "fin_cluster": cluster["fin"],
-                    "gen": gen["gene_id"],
-                    "protein_id": gen["protein_id"],
-                    "tipo": gen["tipo"],
-                    "subfamilia": gen["subfamilia"],
-                    "identidad_blast": gen["identidad_blast"],
-                    "inicio_gen": gen["inicio"],
-                    "fin_gen": gen["fin"],
-                    "hebra": gen["hebra"],
+                    "especie": metadata.get("especie", ""),
+                    "archivo_proteoma": metadata.get("archivo_faa", ""),
+                    "total_bgcs": metadata.get("total_bgcs", len(clusters)),
+                    "potencial_estimado": evaluacion.get("potencial_porcentaje", 0),
+                    "nivel_potencial": evaluacion.get("nivel_riesgo_etiqueta", ""),
+                    "clase_compuesto": evaluacion.get("clase_compuesto", ""),
+                    "confianza": evaluacion.get("nivel_confianza", ""),
+                    "cluster": cluster.get("cluster_id", ""),
+                    "cromosoma": cluster.get("cromosoma", ""),
+                    "inicio_cluster": cluster.get("inicio", ""),
+                    "fin_cluster": cluster.get("fin", ""),
+                    "gen": gen_id,
+                    "protein_id": prot_id,
+                    "tipo": gen.get("tipo", ""),
+                    "subfamilia": gen.get("subfamilia", ""),
+                    "identidad_blast": gen.get("identidad_blast", "N/A"),
+                    "inicio_gen": gen.get("inicio", ""),
+                    "fin_gen": gen.get("fin", ""),
+                    "hebra": gen.get("hebra", ""),
                     "isoformas": str(gen.get("isoformas", []))
                 })
 
         if not filas_csv:
 
             filas_csv.append({
-                "especie": metadata["especie"],
-                "archivo_proteoma": metadata["archivo_faa"],
-                "total_bgcs": metadata["total_bgcs"],
-                "potencial_estimado": evaluacion["potencial_porcentaje"],
-                "nivel_potencial": evaluacion["nivel_riesgo_etiqueta"],
-                "clase_compuesto": evaluacion["clase_compuesto"],
-                "confianza": evaluacion["nivel_confianza"],
+                "especie": metadata.get("especie", ""),
+                "archivo_proteoma": metadata.get("archivo_faa", ""),
+                "total_bgcs": metadata.get("total_bgcs", 0),
+                "potencial_estimado": evaluacion.get("potencial_porcentaje", 0),
+                "nivel_potencial": evaluacion.get("nivel_riesgo_etiqueta", ""),
+                "clase_compuesto": evaluacion.get("clase_compuesto", ""),
+                "confianza": evaluacion.get("nivel_confianza", ""),
                 "observacion": "No se detectaron clústeres candidatos."
             })
 
@@ -1129,9 +1132,10 @@ else:
         )
 
         identificadores = sorted({
-            gen["protein_id"]
+            gen.get("protein_id") or gen.get("gene_id")
             for cluster in clusters
-            for gen in cluster["genes"]
+            for gen in cluster.get("genes", [])
+            if (gen.get("protein_id") or gen.get("gene_id"))
         })
 
         if identificadores and archivo_faa is not None:
@@ -1158,18 +1162,6 @@ else:
                 )
 
         else:
-
             st.info(
-                "No hay proteínas candidatas asociadas a clústeres "
-                "para exportar en FASTA."
+                "No hay proteínas candidatas en clústeres para exportar en FASTA."
             )
-
-        st.caption(
-            "Los archivos corresponden al análisis computacional "
-            "realizado sobre los archivos de entrada. Las predicciones "
-            "requieren validación experimental."
-        )
-st.caption(
-    "PhytoScan | Universidad Nacional de Colombia | "
-    "Versión de desarrollo"
-)
