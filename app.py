@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -12,9 +11,110 @@ from src.pipeline import run_pipeline
 
 if "resultados_reales" not in st.session_state:
     st.session_state.resultados_reales = None
+
+if "validacion_archivos" not in st.session_state:
+    st.session_state.validacion_archivos = {
+        "fasta_valido": False,
+        "gff_valido": False,
+        "total_proteinas": 0,
+        "filas_validas": 0,
+        "validado": False,
+    }
+
 # =====================================================
-# RECUPERACIÓN DE SECUENCIAS PROTEICAS
+# FUNCIONES DE VALIDACIÓN Y RECUPERACIÓN PROTEICA
 # =====================================================
+
+def validar_proteoma_faa(archivo):
+    archivo.seek(0)
+    total = 0
+    secuencia_actual = False
+    valido = True
+
+    for linea in archivo:
+        linea = linea.strip()
+
+        if not linea:
+            continue
+
+        if linea.startswith(b">"):
+            if total > 0 and not secuencia_actual:
+                valido = False
+
+            total += 1
+            secuencia_actual = False
+        else:
+            if total == 0:
+                valido = False
+                break
+
+            if not all(
+                chr(caracter).isalpha() or caracter in b"*-."
+                for caracter in linea
+            ):
+                valido = False
+                break
+
+            secuencia_actual = True
+
+    if total > 0 and not secuencia_actual:
+        valido = False
+
+    if total == 0:
+        valido = False
+
+    archivo.seek(0)
+    return valido, total
+
+
+def validar_anotacion_gff(archivo, max_muestra=100):
+    if archivo is None:
+        return True, 0
+
+    archivo.seek(0)
+    filas_revisadas = 0
+    filas_validas = 0
+    valido = True
+
+    for linea in archivo:
+        try:
+            linea = linea.decode("utf-8").strip()
+        except UnicodeDecodeError:
+            valido = False
+            break
+
+        if not linea or linea.startswith("#"):
+            continue
+
+        columnas = linea.split("\t")
+        filas_revisadas += 1
+
+        if len(columnas) != 9:
+            valido = False
+            break
+
+        try:
+            inicio = int(columnas[3])
+            fin = int(columnas[4])
+
+            if inicio < 1 or fin < inicio:
+                valido = False
+                break
+        except ValueError:
+            valido = False
+            break
+
+        filas_validas += 1
+
+        if filas_revisadas >= max_muestra:
+            break
+
+    if filas_validas == 0:
+        valido = False
+
+    archivo.seek(0)
+    return valido, filas_validas
+
 
 def generar_fasta(ruta_faa, identificadores):
 
@@ -32,6 +132,7 @@ def generar_fasta(ruta_faa, identificadores):
     SeqIO.write(secuencias, salida, "fasta")
 
     return salida.getvalue(), no_encontrados
+
 # =====================================================
 # CONFIGURACIÓN GENERAL
 # =====================================================
@@ -41,6 +142,7 @@ st.set_page_config(
     page_icon="🌿",
     layout="wide"
 )
+
 # CONFIGURACIÓN VISUAL SEGÚN EL TEMA
 tema = st.get_option("theme.base")
 
@@ -52,6 +154,7 @@ else:
     color_texto = "#222222"
     color_bordes = "#444444"
     color_ejes = "#444444"
+
 # =====================================================
 # DATOS SIMULADOS
 # =====================================================
@@ -168,9 +271,9 @@ modo = st.sidebar.radio(
 if modo == "Analizar una planta":
     st.sidebar.subheader("Datos de entrada")
     st.sidebar.caption(
-    "Carga el proteoma (.faa) y la anotación genómica (.gff3) "
-    "correspondientes a la misma especie."
-)
+        "Carga el proteoma (.faa) y la anotación genómica (.gff3) "
+        "correspondientes a la misma especie."
+    )
 
     especie = st.sidebar.text_input(
         "Nombre científico de la especie",
@@ -180,9 +283,9 @@ if modo == "Analizar una planta":
 else:
     st.sidebar.subheader("Genomas de referencia")
     st.sidebar.caption(
-    "Utiliza estos genomas para comprobar el funcionamiento "
-    "de la metodología de PhytoScan."
-)
+        "Utiliza estos genomas para comprobar el funcionamiento "
+        "de la metodología de PhytoScan."
+    )
 
     especie = st.sidebar.selectbox(
         "Seleccionar genoma de referencia",
@@ -199,187 +302,80 @@ archivo_gff = st.sidebar.file_uploader(
     type=["gff3", "gff"]
 )
 
+# Limpiar resultados/validación previa si cambian los archivos cargados
+firma_entrada = (
+    modo,
+    getattr(archivo_faa, "name", None),
+    getattr(archivo_faa, "size", None),
+    getattr(archivo_gff, "name", None),
+    getattr(archivo_gff, "size", None),
+)
+
+if st.session_state.get("firma_entrada_actual") != firma_entrada:
+    st.session_state["firma_entrada_actual"] = firma_entrada
+    st.session_state.resultados_reales = None
+    st.session_state.validacion_archivos = {
+        "fasta_valido": False,
+        "gff_valido": False,
+        "total_proteinas": 0,
+        "filas_validas": 0,
+        "validado": False,
+    }
+
 # =====================================================
-# VALIDACIÓN DE ARCHIVOS DE ENTRADA
+# ESTADO DE CARGA (SIN LEER CONTENIDO HASTA EJECUTAR)
 # =====================================================
-fasta_valido = False
-gff_valido = False
-total_proteinas = 0
-filas_validas = 0
+val_actual = st.session_state.validacion_archivos
+fasta_valido = val_actual["fasta_valido"]
+gff_valido = val_actual["gff_valido"]
+total_proteinas = val_actual["total_proteinas"]
+filas_validas = val_actual["filas_validas"]
+ya_validado = val_actual["validado"]
+
+puede_ejecutar = (archivo_faa is not None) and bool(especie.strip())
+
 if modo == "Analizar una planta":
+    st.sidebar.markdown("**Estado de archivos**")
 
-    st.sidebar.markdown("**Validación de archivos**")
-
-    # Validar proteoma FASTA
     if archivo_faa is None:
         st.sidebar.warning("Carga el proteoma (.faa).")
-
+    elif not ya_validado:
+        st.sidebar.info(
+            f"Proteoma cargado: `{archivo_faa.name}` "
+            "(se validará al ejecutar el análisis)."
+        )
     else:
-        archivo_faa.seek(0)
-
-        total_proteinas = 0
-        secuencia_actual = False
-        fasta_valido = True
-
-        for linea in archivo_faa:
-
-            linea = linea.strip()
-
-            if not linea:
-                continue
-
-            if linea.startswith(b">"):
-
-                if total_proteinas > 0 and not secuencia_actual:
-                    fasta_valido = False
-
-                total_proteinas += 1
-                secuencia_actual = False
-
-            else:
-
-                if total_proteinas == 0:
-                    fasta_valido = False
-                    break
-
-                if not all(
-                    chr(caracter).isalpha() or caracter in b"*-."
-                    for caracter in linea
-                ):
-                    fasta_valido = False
-                    break
-
-                secuencia_actual = True
-
-        if total_proteinas > 0 and not secuencia_actual:
-            fasta_valido = False
-
-        archivo_faa.seek(0)
-
         if total_proteinas == 0 or not fasta_valido:
             st.sidebar.error("El archivo FASTA no tiene un formato válido.")
-
         else:
             st.sidebar.success(
                 f"FASTA válido: {total_proteinas:,} proteínas."
             )
 
-    # Validar anotación GFF3
-
-    # Validar anotación GFF3 (opcional)
     if archivo_gff is None:
-
         st.sidebar.info(
             "Sin GFF3: se podrá realizar únicamente "
             "la etapa de análisis de proteínas."
         )
-
+    elif not ya_validado:
+        st.sidebar.info(
+            f"Anotación cargada: `{archivo_gff.name}` "
+            "(se validará al ejecutar el análisis)."
+        )
     else:
-        archivo_gff.seek(0)
-
-        filas_revisadas = 0
-        filas_validas = 0
-        gff_valido = True
-
-        for linea in archivo_gff:
-
-            try:
-                linea = linea.decode("utf-8").strip()
-            except UnicodeDecodeError:
-                gff_valido = False
-                break
-
-            if not linea or linea.startswith("#"):
-                continue
-
-            columnas = linea.split("\t")
-            filas_revisadas += 1
-
-            if len(columnas) != 9:
-                gff_valido = False
-                break
-
-            try:
-                inicio = int(columnas[3])
-                fin = int(columnas[4])
-
-                if inicio < 1 or fin < inicio:
-                    gff_valido = False
-                    break
-
-            except ValueError:
-                gff_valido = False
-                break
-
-            filas_validas += 1
-
-            if filas_revisadas >= 100:
-                break
-
-        archivo_gff.seek(0)
-
         if filas_validas == 0 or not gff_valido:
             st.sidebar.error(
                 "El archivo GFF3 no tiene un formato válido."
             )
-
         else:
             st.sidebar.success(
                 f"GFF3 válido: {filas_validas} registros revisados."
             )
 
-    # Determinar las modalidades disponibles
-    analisis_proteico_disponible = (
-        archivo_faa is not None
-        and fasta_valido
-        and total_proteinas > 0
-    )
-
-    analisis_espacial_disponible = (
-        analisis_proteico_disponible
-        and archivo_gff is not None
-        and gff_valido
-        and filas_validas > 0
-    )
-
-    if analisis_espacial_disponible:
-
-        st.sidebar.success(
-            "Proteoma y GFF3 listos para el análisis."
-        )
-
-    elif analisis_proteico_disponible:
-
-        st.sidebar.success(
-            "Proteoma listo para análisis de proteínas."
-        )
-    elif archivo_gff is not None and gff_valido and filas_validas > 0:
-        st.sidebar.success(
-            f"GFF3 válido: {filas_validas:,} registros revisados."
-        )
-        st.sidebar.warning(
-            "Falta cargar un proteoma FASTA (.faa) para continuar."
-        )
-    else:
-
-        st.sidebar.warning(
-            "Carga un proteoma FASTA válido para continuar."
-        )
-
-    # Confirmar disponibilidad de ambos archivos
-    if archivo_faa is not None and archivo_gff is not None:
-
-        if fasta_valido and total_proteinas > 0 and gff_valido and filas_validas > 0:
-            st.sidebar.success("Los dos archivos están listos para el análisis.")
-        else:
-            st.sidebar.warning("Revisa los archivos antes de iniciar el análisis.")
-
-
 st.sidebar.info(
     "Actualmente se muestran datos simulados para "
     "desarrollar y probar la interfaz."
 )
-
 
 # =====================================================
 # ESTADO DE LOS ARCHIVOS EN LA PANTALLA PRINCIPAL
@@ -403,7 +399,12 @@ if modo == "Analizar una planta":
         if archivo_faa is not None:
             st.write(f"Archivo: `{archivo_faa.name}`")
 
-            if fasta_valido:
+            if not ya_validado:
+                st.info(
+                    "Archivo cargado y listo. La validación y el conteo "
+                    "se realizarán al ejecutar el análisis."
+                )
+            elif fasta_valido:
                 st.success(
                     f"{total_proteinas:,} proteínas detectadas."
                 )
@@ -419,10 +420,15 @@ if modo == "Analizar una planta":
 
         if archivo_gff is not None:
             st.write(f"Archivo: `{archivo_gff.name}`")
-
-            if gff_valido:
+            if not ya_validado:
+                st.info(
+                    "Archivo cargado y listo. La validación previa se "
+                    "realizará al ejecutar el análisis."
+                )
+            elif gff_valido:
                 st.success(
-                    f"{filas_validas} registros GFF3 revisados."
+                    f"{filas_validas} registros GFF3 revisados en validación "
+                    f"previa (el análisis completo procesa todo el archivo)."
                 )
             else:
                 st.error("El archivo GFF3 necesita revisión.")
@@ -435,35 +441,46 @@ if modo == "Analizar una planta":
 
     st.divider()
 
-    if analisis_espacial_disponible:
-
-        st.success("Análisis proteico y espacial disponibles.")
-
-        st.info(
-            "Los archivos superaron la validación inicial. "
-            "La identificación de enzimas y clústeres "
-            "todavía no se ha ejecutado."
-        )
-
-    elif analisis_proteico_disponible:
-
-        st.success("Análisis de proteínas disponible.")
-
-        st.warning(
-            "Sin GFF3 no se podrán localizar los genes "
-            "en el genoma ni detectar clústeres por colocalización."
-        )
-
-        st.info(
-            "La identificación y clasificación de proteínas "
-            "podrá realizarse cuando se integre el motor bioinformático."
-        )
-
+    if not ya_validado:
+        if archivo_faa is not None and archivo_gff is not None:
+            st.info(
+                "Archivos cargados. Pulsa 'Ejecutar análisis' para validar "
+                "y procesar los datos."
+            )
+        elif archivo_faa is not None:
+            st.info(
+                "Proteoma cargado. Sin GFF3 no se podrán localizar los genes "
+                "en el genoma ni detectar clústeres por colocalización."
+            )
+        else:
+            st.warning(
+                "Carga un proteoma FASTA válido para continuar."
+            )
     else:
-
-        st.warning(
-            "Carga un proteoma FASTA válido para continuar."
+        analisis_proteico_ok = (
+            archivo_faa is not None
+            and fasta_valido
+            and total_proteinas > 0
         )
+        analisis_espacial_ok = (
+            analisis_proteico_ok
+            and archivo_gff is not None
+            and gff_valido
+            and filas_validas > 0
+        )
+
+        if analisis_espacial_ok:
+            st.success("Análisis proteico y espacial disponibles.")
+        elif analisis_proteico_ok:
+            st.success("Análisis de proteínas disponible.")
+            st.warning(
+                "Sin GFF3 no se podrán localizar los genes "
+                "en el genoma ni detectar clústeres por colocalización."
+            )
+        else:
+            st.warning(
+                "Revisa los archivos cargados antes de continuar."
+            )
 
 # =====================================================
 # EJECUCIÓN DEL PIPELINE REAL
@@ -473,17 +490,12 @@ if modo == "Analizar una planta":
 
     st.subheader("Ejecución del análisis bioinformático")
 
-    archivos_listos = (
-        analisis_espacial_disponible
-        and bool(especie.strip())
-    )
-
     if not especie.strip():
         st.warning("Escribe el nombre científico de la especie.")
 
     if st.sidebar.button(
         "Ejecutar análisis",
-        disabled=not archivos_listos,
+        disabled=not puede_ejecutar,
         key="ejecutar_pipeline"
     ):
 
@@ -492,33 +504,50 @@ if modo == "Analizar una planta":
 
         try:
             with st.spinner(
-                "Ejecutando PhytoScan: identificación de enzimas "
-                "y detección de clústeres..."
+                "Validando archivos y ejecutando PhytoScan: "
+                "identificación de enzimas y detección de clústeres..."
             ):
+                faa_ok, num_prot = validar_proteoma_faa(archivo_faa)
+                gff_ok, num_gff = validar_anotacion_gff(archivo_gff)
 
-                with tempfile.NamedTemporaryFile(
-                    suffix=".faa",
-                    delete=False
-                ) as archivo_temporal:
-                    archivo_temporal.write(archivo_faa.getvalue())
-                    ruta_faa = archivo_temporal.name
+                st.session_state.validacion_archivos = {
+                    "fasta_valido": faa_ok,
+                    "gff_valido": gff_ok,
+                    "total_proteinas": num_prot,
+                    "filas_validas": num_gff,
+                    "validado": True,
+                }
 
-                with tempfile.NamedTemporaryFile(
-                    suffix=".gff",
-                    delete=False
-                ) as archivo_temporal:
-                    archivo_temporal.write(archivo_gff.getvalue())
-                    ruta_gff = archivo_temporal.name
+                if not faa_ok or num_prot == 0:
+                    st.session_state.resultados_reales = None
+                    st.error("El archivo FASTA no tiene un formato válido.")
+                elif archivo_gff is not None and (not gff_ok or num_gff == 0):
+                    st.session_state.resultados_reales = None
+                    st.error("El archivo GFF3 no tiene un formato válido.")
+                else:
+                    with tempfile.NamedTemporaryFile(
+                        suffix=".faa",
+                        delete=False
+                    ) as archivo_temporal:
+                        archivo_temporal.write(archivo_faa.getvalue())
+                        ruta_faa = archivo_temporal.name
 
-                resultado = run_pipeline(
-                    faa_path=ruta_faa,
-                    gff_path=ruta_gff,
-                    especie=especie.strip()
-                )
+                    if archivo_gff is not None:
+                        with tempfile.NamedTemporaryFile(
+                            suffix=".gff",
+                            delete=False
+                        ) as archivo_temporal:
+                            archivo_temporal.write(archivo_gff.getvalue())
+                            ruta_gff = archivo_temporal.name
 
-                st.session_state.resultados_reales = resultado
+                    resultado = run_pipeline(
+                        faa_path=ruta_faa,
+                        gff_path=ruta_gff,
+                        especie=especie.strip()
+                    )
 
-            st.success("¡Análisis bioinformático completado!")
+                    st.session_state.resultados_reales = resultado
+                    st.success("¡Análisis bioinformático completado!")
 
         except Exception as error:
             st.session_state.resultados_reales = None
@@ -745,13 +774,6 @@ else:
                 "presencia de rutas biosintéticas en el genoma."
             )
 
-
-# =====================================================
-# INFORMACIÓN DEL CLÚSTER
-# =====================================================
-
-
-
 # =====================================================
 # INFORMACIÓN Y VISUALIZACIÓN DEL CLÚSTER
 # =====================================================
@@ -864,74 +886,136 @@ else:
         )
 
     else:
-
         st.header("4. Arquitectura genómica de los clústeres")
 
-        colores = {
-            "TPS": "#2E8B57",
-            "OSC": "#9370DB",
-            "CYP": "#4682B4"
-        }
+        from matplotlib.patches import FancyArrowPatch, Patch
 
-        for cluster in resultado["clusters"]:
+        colores = {
+            "TPS": "#2ECC71",
+            "OSC": "#BB86FC",
+            "CYP": "#4EA8DE",
+        }
+        color_etiqueta = color_texto if "color_texto" in locals() else "#F8FAFC"
+        color_eje = color_bordes if "color_bordes" in locals() else "#94A3B8"
+
+        for idx_cluster, cluster in enumerate(resultado["clusters"]):
+            inicio_bgc = cluster["inicio"]
+            fin_bgc = cluster["fin"]
+            longitud_kb = max((fin_bgc - inicio_bgc) / 1000.0, 0.1)
+            genes_ordenados = sorted(cluster["genes"], key=lambda g: g["inicio"])
 
             st.subheader(cluster["cluster_id"])
-
             st.write(
                 f"**Contig:** {cluster['cromosoma']} | "
-                f"**Región:** {cluster['inicio']:,} - "
-                f"{cluster['fin']:,} bp | "
+                f"**Región:** {inicio_bgc:,} - {fin_bgc:,} bp | "
                 f"**Tamaño:** {cluster['tamano_kb']} kb"
             )
-
             st.write(cluster["firma_enzimatica"])
 
-            gv = GenomeViz()
+            fig, ax = plt.subplots(figsize=(10, 2.6))
+            fig.patch.set_alpha(0)
+            ax.patch.set_alpha(0)
 
-            track = gv.add_feature_track(
-                name=cluster["cluster_id"],
-                segments=(cluster["inicio"], cluster["fin"])
-            )
+            # Línea base del clúster en kb relativos
+            ax.plot([0, longitud_kb], [0, 0], color=color_eje, linewidth=2, zorder=1)
 
-            track.add_sublabel()
-
-            for gen in cluster["genes"]:
-
-                color = colores.get(gen["tipo"], "#808080")
+            for idx_gen, gen in enumerate(genes_ordenados):
+                x_start = (gen["inicio"] - inicio_bgc) / 1000.0
+                x_end = (gen["fin"] - inicio_bgc) / 1000.0
                 hebra = 1 if gen["hebra"] == "+" else -1
+                color = colores.get(gen["tipo"], "#9CA3AF")
 
-                track.add_feature(
-                    start=gen["inicio"],
-                    end=gen["fin"],
-                    strand=hebra,
-                    plotstyle="bigarrow",
-                    label=gen["gene_id"],
-                    fc=color,
-                    ec=color_bordes,
-                    lw=0.8,
-                    text_kws=dict(
-                        rotation=0,
-                        hpos="center",
-                        size=8,
-                        color=color_texto
-                    )
+                # Ancho mínimo visual para que la flecha siempre sea legible
+                min_ancho_kb = max(longitud_kb * 0.08, 1.2)
+                if abs(x_end - x_start) < min_ancho_kb:
+                    if hebra == 1:
+                        x_end = min(longitud_kb, x_start + min_ancho_kb)
+                    else:
+                        x_start = max(0.0, x_end - min_ancho_kb)
+
+                flecha = FancyArrowPatch(
+                    (x_start, 0) if hebra == 1 else (x_end, 0),
+                    (x_end, 0) if hebra == 1 else (x_start, 0),
+                    arrowstyle="-|>,head_length=8,head_width=5",
+                    color=color,
+                    linewidth=2.5,
+                    zorder=3,
+                )
+                ax.add_patch(flecha)
+
+                y_text = 0.28 if idx_gen % 2 == 0 else -0.34
+                va_align = "bottom" if y_text > 0 else "top"
+                ident = (
+                    f" ({gen['identidad_pct']:.1f}%)"
+                    if gen.get("identidad_pct") is not None
+                    else ""
+                )
+                ax.text(
+                    (x_start + x_end) / 2,
+                    y_text,
+                    f"{gen['tipo']}{ident}\n{gen['gene_id']}",
+                    ha="center",
+                    va=va_align,
+                    fontsize=9,
+                    color=color_etiqueta,
+                    fontweight="bold",
                 )
 
-            fig = gv.plotfig()
-            fig.patch.set_alpha(0)
+            # Separación entre genes consecutivos (si hay al menos 2)
+            if len(genes_ordenados) >= 2:
+                gap_kb = (genes_ordenados[1]["inicio"] - genes_ordenados[0]["fin"]) / 1000.0
+                mid_kb = (
+                    ((genes_ordenados[0]["fin"] - inicio_bgc) / 1000.0)
+                    + ((genes_ordenados[1]["inicio"] - inicio_bgc) / 1000.0)
+                ) / 2.0
+                if gap_kb >= 0:
+                    ax.annotate(
+                        f"Separación: {gap_kb:.1f} kb (<150 kb)",
+                        xy=(mid_kb, 0.02),
+                        xytext=(mid_kb, 0.14),
+                        ha="center",
+                        va="bottom",
+                        fontsize=8.5,
+                        fontweight="bold",
+                        color="#FBBF24",
+                        bbox=dict(
+                            boxstyle="round,pad=0.2",
+                            facecolor="#272112",
+                            edgecolor="#FBBF24",
+                            linewidth=0.7,
+                        ),
+                    )
 
-            for ax in fig.axes:
-                ax.patch.set_alpha(0)
-                ax.tick_params(colors=color_texto)
-                ax.xaxis.label.set_color(color_texto)
-                ax.yaxis.label.set_color(color_texto)
-                ax.title.set_color(color_texto)
+            ax.set_xlim(-longitud_kb * 0.03, longitud_kb * 1.03)
+            ax.set_ylim(-0.75, 0.75)
+            ax.set_yticks([])
+            ax.set_xlabel(
+                "Posición relativa en el clúster (kb)",
+                color=color_etiqueta,
+                fontsize=9.5,
+            )
+            ax.tick_params(axis="x", colors=color_etiqueta, labelsize=8.5)
 
-                for spine in ax.spines.values():
-                    spine.set_color(color_bordes)
+            for spine in ["top", "left", "right"]:
+                ax.spines[spine].set_visible(False)
+            ax.spines["bottom"].set_color(color_eje)
 
-                for texto in ax.texts:
-                    texto.set_color(color_texto)
+            if idx_cluster == 0:
+                leyenda_items = [
+                    Patch(facecolor=colores["CYP"], label="CYP (Citocromo P450)"),
+                    Patch(facecolor=colores["TPS"], label="TPS (Terpeno sintasa)"),
+                    Patch(facecolor=colores["OSC"], label="OSC (Oxidoescualeno ciclasa)"),
+                ]
+                ax.legend(
+                    handles=leyenda_items,
+                    loc="upper right",
+                    frameon=True,
+                    framealpha=0.95,
+                    facecolor="#1E293B",
+                    edgecolor=color_eje,
+                    fontsize=8.,
+                    labelcolor=color_etiqueta,
+                )
 
             st.pyplot(fig, use_container_width=True)
             plt.close(fig)
@@ -982,24 +1066,21 @@ if modo == "Validar metodología":
             gen["gene_id"],
             ha="center",
             fontsize=8,
-            color=color_texto,
+            color="#F8FAFC",
         )
 
     ax.set_yticks([])
-    ax.set_xlabel("Posición genómica (bp)")
+    ax.set_xlabel("Posición genómica (bp)", color="#F8FAFC")
     ax.set_title("Organización de genes del BGC")
-    ax.title.set_color(color_texto)
-    ax.xaxis.label.set_color(color_texto)
-    ax.tick_params(axis="x", colors=color_texto)
+    ax.title.set_color("#F8FAFC")
+    ax.xaxis.label.set_color("#F8FAFC")
+    ax.tick_params(axis="x", colors="#F8FAFC")
 
     st.pyplot(fig)
     plt.close(fig)
 
 
 st.divider()
-
-
-
 
 # =====================================================
 # EXPORTACIÓN
