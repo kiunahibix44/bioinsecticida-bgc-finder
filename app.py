@@ -179,7 +179,7 @@ datos_prueba = {
 "subfamilia_dominante": "Precursores GPP/FPP"
 }
 },
-clusters": [
+"clusters": [
     {
         "cluster_id": "BGC #1",
         "cromosoma": "NC_068562.1",
