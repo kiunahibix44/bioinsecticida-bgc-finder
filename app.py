@@ -601,7 +601,7 @@ if modo == "Validar metodología":
     col1, col2 = st.columns(2)
 
     with col1:
-        st.subheader("Potencial bioinsecticida estimado")
+        st.subheader("1. Potencial bioinsecticida estimado")
 
         st.progress(
             evaluacion["potencial_porcentaje"] / 100
@@ -632,7 +632,7 @@ if modo == "Validar metodología":
 
     # CONTEO DE ENZIMAS
 
-    st.header("1. Identificación de enzimas clave")
+    st.header("2. Identificación de enzimas clave")
 
     enzimas = datos_prueba["resumen_enzimas"]
     clusters = datos_prueba["clusters"]
