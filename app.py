@@ -160,7 +160,7 @@ datos_prueba = {
 "especie": "Citrus",
 "archivo_faa": "protein.faa",
 "estado": "COMPLETADO",
-"total_bgcs": 1
+"total_bgcs": 2
 },
 "resumen_enzimas": {
 "TPS": {
@@ -179,49 +179,63 @@ datos_prueba = {
 "subfamilia_dominante": "Precursores GPP/FPP"
 }
 },
-"clusters": [
-{
-"cluster_id": "BGC #1",
-"cromosoma": "Chr3",
-"inicio": 1240000,
-"fin": 1290000,
-"tamano_kb": 50.0,
-"firma_enzimatica": "Clúster co-localizado característico de Limonoides/Triterpenos",
-"genes": [
-{
-"gene_id": "Ai_001",
-"tipo": "TPS",
-"subfamilia": "OSC",
-"inicio": 1241000,
-"fin": 1245000,
-"hebra": "+"
-},
-{
-"gene_id": "Ai_002",
-"tipo": "CYP",
-"subfamilia": "CYP71-A1",
-"inicio": 1252000,
-"fin": 1256500,
-"hebra": "+"
-},
-{
-"gene_id": "Ai_003",
-"tipo": "AT",
-"subfamilia": "Aciltransferasa",
-"inicio": 1265000,
-"fin": 1268000,
-"hebra": "-"
-},
-{
-"gene_id": "Ai_004",
-"tipo": "TPS",
-"subfamilia": "TPS-2",
-"inicio": 1280000,
-"fin": 1284500,
-"hebra": "+"
-}
-]
-}
+clusters": [
+    {
+        "cluster_id": "BGC #1",
+        "cromosoma": "NC_068562.1",
+        "inicio": 18385077,
+        "fin": 18469892,
+        "tamano_kb": 84.815,
+        "firma_enzimatica": "Clúster candidato con genes CYP y OSC",
+        "genes": [
+            {
+                "gene_id": "LOC102614590",
+                "tipo": "CYP",
+                "subfamilia": "CYP71",
+                "inicio": 18385077,
+                "fin": 18386956,
+                "hebra": "-",
+                "identidad_blast": 38.5
+            },
+            {
+                "gene_id": "LOC102614883",
+                "tipo": "OSC",
+                "subfamilia": "OSC",
+                "inicio": 18463565,
+                "fin": 18469892,
+                "hebra": "+",
+                "identidad_blast": 85.9
+            }
+        ]
+    },
+    {
+        "cluster_id": "BGC #2",
+        "cromosoma": "NC_068563.1",
+        "inicio": 30427421,
+        "fin": 30453209,
+        "tamano_kb": 25.788,
+        "firma_enzimatica": "Clúster candidato con genes CYP y OSC/TPS",
+        "genes": [
+            {
+                "gene_id": "LOC102625960",
+                "tipo": "CYP",
+                "subfamilia": "CYP71",
+                "inicio": 30427421,
+                "fin": 30429799,
+                "hebra": "-",
+                "identidad_blast": 40.9
+            },
+            {
+                "gene_id": "LOC102618743",
+                "tipo": "OSC",
+                "subfamilia": "TPS-a",
+                "inicio": 30432932,
+                "fin": 30453209,
+                "hebra": "-",
+                "identidad_blast": 81.7
+            }
+        ]
+    }
 ],
 "evaluacion": {
 "potencial_porcentaje": 87,
