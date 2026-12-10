@@ -651,7 +651,7 @@ if modo == "Validar metodología":
         f'{enzimas["CYP"]["coincidencia_ruta"]}% coincidencia'
     )
 
-    c3.metric(
+        c3.metric(
         "Preniltransferasas (PT)",
         enzimas["PT"]["conteo"],
         f'{enzimas["PT"]["coincidencia_ruta"]}% coincidencia'
@@ -659,8 +659,65 @@ if modo == "Validar metodología":
 
     st.divider()
 
-else:
+    # SECCIÓN 3. CLÚSTERES BIOSINTÉTICOS
 
+    st.header("3. Clústeres biosintéticos identificados")
+
+    if clusters:
+
+        for i, cluster in enumerate(clusters, start=1):
+
+            nombre_cluster = cluster.get(
+                "cluster_id",
+                f"BGC #{i}"
+            )
+
+            with st.expander(nombre_cluster, expanded=True):
+
+                st.write(
+                    f"**Cromosoma o contig:** "
+                    f"{cluster.get('cromosoma', 'No especificado')}"
+                )
+
+                st.write(
+                    f"**Inicio:** {cluster.get('inicio', 'No especificado')}"
+                )
+
+                st.write(
+                    f"**Fin:** {cluster.get('fin', 'No especificado')}"
+                )
+
+                st.write(
+                    f"**Firma enzimática:** "
+                    f"{cluster.get('firma_enzimatica', 'No especificada')}"
+                )
+
+                genes = cluster.get("genes", [])
+
+                if genes:
+
+                    st.write(f"**Genes candidatos:** {len(genes)}")
+
+                    df_genes = pd.DataFrame(genes)
+
+                    if "isoformas" in df_genes.columns:
+                        df_genes = df_genes.drop(columns=["isoformas"])
+
+                    st.dataframe(
+                        df_genes,
+                        use_container_width=True,
+                        hide_index=True
+                    )
+
+    else:
+
+        st.warning(
+            "No se detectaron clústeres que cumplan los criterios "
+            "de colocalización establecidos. Esto no descarta la "
+            "presencia de rutas biosintéticas en el genoma."
+        )
+
+else:
     st.header("Reporte de diagnóstico biosintético")
 
     resultado = st.session_state.resultados_reales
