@@ -651,7 +651,7 @@ if modo == "Validar metodología":
         f'{enzimas["CYP"]["coincidencia_ruta"]}% coincidencia'
     )
     
-    c3.metric(
+c3.metric(
         "Preniltransferasas (PT)",
         enzimas["PT"]["conteo"],
         f'{enzimas["PT"]["coincidencia_ruta"]}% coincidencia'
