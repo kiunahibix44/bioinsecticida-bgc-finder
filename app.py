@@ -635,6 +635,7 @@ if modo == "Validar metodología":
     st.header("1. Identificación de enzimas clave")
 
     enzimas = datos_prueba["resumen_enzimas"]
+    clusters = datos_prueba["clusters"]
 
     c1, c2, c3 = st.columns(3)
 
