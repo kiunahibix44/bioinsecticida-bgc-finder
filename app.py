@@ -242,7 +242,7 @@ datos_prueba = {
 "nivel_riesgo_etiqueta": "POTENCIAL BIOINSECTICIDA ALTO",
 "clase_compuesto": "Triterpenoides / Limonoides (Análogos de Azadiractina)",
 "mecanismo_accion": "Disruptor alimentario y regulador de muda de insectos (Ecdisona)",
-"nivel_confianza": "ALTO (BGC completo identificado con homología > 85%)"
+"nivel_confianza": "ALTO (BGC co-localizado en NC_068562.1 con homología promedio 62.2%)"
 }
 }
 
