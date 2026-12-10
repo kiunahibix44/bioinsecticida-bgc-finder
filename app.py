@@ -160,7 +160,7 @@ datos_prueba = {
 "especie": "Citrus",
 "archivo_faa": "protein.faa",
 "estado": "COMPLETADO",
-"total_bgcs": 1
+"total_bgcs": 2
 },
 "resumen_enzimas": {
 "TPS": {
@@ -180,55 +180,69 @@ datos_prueba = {
 }
 },
 "clusters": [
-{
-"cluster_id": "BGC #1",
-"cromosoma": "Chr3",
-"inicio": 1240000,
-"fin": 1290000,
-"tamano_kb": 50.0,
-"firma_enzimatica": "Clúster co-localizado característico de Limonoides/Triterpenos",
-"genes": [
-{
-"gene_id": "Ai_001",
-"tipo": "TPS",
-"subfamilia": "OSC",
-"inicio": 1241000,
-"fin": 1245000,
-"hebra": "+"
-},
-{
-"gene_id": "Ai_002",
-"tipo": "CYP",
-"subfamilia": "CYP71-A1",
-"inicio": 1252000,
-"fin": 1256500,
-"hebra": "+"
-},
-{
-"gene_id": "Ai_003",
-"tipo": "AT",
-"subfamilia": "Aciltransferasa",
-"inicio": 1265000,
-"fin": 1268000,
-"hebra": "-"
-},
-{
-"gene_id": "Ai_004",
-"tipo": "TPS",
-"subfamilia": "TPS-2",
-"inicio": 1280000,
-"fin": 1284500,
-"hebra": "+"
-}
-]
-}
+    {
+        "cluster_id": "BGC #1",
+        "cromosoma": "NC_068562.1",
+        "inicio": 18385077,
+        "fin": 18469892,
+        "tamano_kb": 84.815,
+        "firma_enzimatica": "Clúster candidato con genes CYP y OSC",
+        "genes": [
+            {
+                "gene_id": "LOC102614590",
+                "tipo": "CYP",
+                "subfamilia": "CYP71",
+                "inicio": 18385077,
+                "fin": 18386956,
+                "hebra": "-",
+                "identidad_blast": 38.5
+            },
+            {
+                "gene_id": "LOC102614883",
+                "tipo": "OSC",
+                "subfamilia": "OSC",
+                "inicio": 18463565,
+                "fin": 18469892,
+                "hebra": "+",
+                "identidad_blast": 85.9
+            }
+        ]
+    },
+    {
+        "cluster_id": "BGC #2",
+        "cromosoma": "NC_068563.1",
+        "inicio": 30427421,
+        "fin": 30453209,
+        "tamano_kb": 25.788,
+        "firma_enzimatica": "Clúster candidato con genes CYP y OSC/TPS",
+        "genes": [
+            {
+                "gene_id": "LOC102625960",
+                "tipo": "CYP",
+                "subfamilia": "CYP71",
+                "inicio": 30427421,
+                "fin": 30429799,
+                "hebra": "-",
+                "identidad_blast": 40.9
+            },
+            {
+                "gene_id": "LOC102618743",
+                "tipo": "OSC",
+                "subfamilia": "TPS-a",
+                "inicio": 30432932,
+                "fin": 30453209,
+                "hebra": "-",
+                "identidad_blast": 81.7
+            }
+        ]
+    }
 ],
 "evaluacion": {
-"potencial_porcentaje": 87,
+"potencial_porcentaje": 78,
 "nivel_riesgo_etiqueta": "POTENCIAL BIOINSECTICIDA ALTO",
 "clase_compuesto": "Triterpenoides / Limonoides (Análogos de Azadiractina)",
 "mecanismo_accion": "Disruptor alimentario y regulador de muda de insectos (Ecdisona)",
-"nivel_confianza": "ALTO (BGC completo identificado con homología > 85%)"
+"nivel_confianza": "ALTO (BGC co-localizado en NC_068562.1 con homología promedio 62.2%)"
 }
 }
 
@@ -587,7 +601,7 @@ if modo == "Validar metodología":
     col1, col2 = st.columns(2)
 
     with col1:
-        st.subheader("Potencial bioinsecticida estimado")
+        st.subheader("1. Potencial bioinsecticida estimado")
 
         st.progress(
             evaluacion["potencial_porcentaje"] / 100
@@ -618,9 +632,10 @@ if modo == "Validar metodología":
 
     # CONTEO DE ENZIMAS
 
-    st.header("1. Identificación de enzimas clave")
+    st.header("2. Identificación de enzimas clave")
 
     enzimas = datos_prueba["resumen_enzimas"]
+    clusters = datos_prueba["clusters"]
 
     c1, c2, c3 = st.columns(3)
 
@@ -635,7 +650,7 @@ if modo == "Validar metodología":
         enzimas["CYP"]["conteo"],
         f'{enzimas["CYP"]["coincidencia_ruta"]}% coincidencia'
     )
-
+    
     c3.metric(
         "Preniltransferasas (PT)",
         enzimas["PT"]["conteo"],
@@ -644,8 +659,65 @@ if modo == "Validar metodología":
 
     st.divider()
 
-else:
+    # SECCIÓN 3. CLÚSTERES BIOSINTÉTICOS
 
+    st.header("3. Clústeres biosintéticos identificados")
+
+    if clusters:
+
+        for i, cluster in enumerate(clusters, start=1):
+
+            nombre_cluster = cluster.get(
+                "cluster_id",
+                f"BGC #{i}"
+            )
+
+            with st.expander(nombre_cluster, expanded=True):
+
+                st.write(
+                    f"**Cromosoma o contig:** "
+                    f"{cluster.get('cromosoma', 'No especificado')}"
+                )
+
+                st.write(
+                    f"**Inicio:** {cluster.get('inicio', 'No especificado')}"
+                )
+
+                st.write(
+                    f"**Fin:** {cluster.get('fin', 'No especificado')}"
+                )
+
+                st.write(
+                    f"**Firma enzimática:** "
+                    f"{cluster.get('firma_enzimatica', 'No especificada')}"
+                )
+
+                genes = cluster.get("genes", [])
+
+                if genes:
+
+                    st.write(f"**Genes candidatos:** {len(genes)}")
+
+                    df_genes = pd.DataFrame(genes)
+
+                    if "isoformas" in df_genes.columns:
+                        df_genes = df_genes.drop(columns=["isoformas"])
+
+                    st.dataframe(
+                        df_genes,
+                        use_container_width=True,
+                        hide_index=True
+                    )
+
+    else:
+
+        st.warning(
+            "No se detectaron clústeres que cumplan los criterios "
+            "de colocalización establecidos. Esto no descarta la "
+            "presencia de rutas biosintéticas en el genoma."
+        )
+
+else:
     st.header("Reporte de diagnóstico biosintético")
 
     resultado = st.session_state.resultados_reales
@@ -788,26 +860,7 @@ else:
 
 if modo == "Validar metodología":
 
-    st.header("2. Arquitectura genómica del clúster")
-
-    cluster = datos_prueba["clusters"][0]
-
-    st.write(
-        f"**{cluster['cluster_id']}** — "
-        f"{cluster['cromosoma']} | "
-        f"{cluster['inicio']:,} - {cluster['fin']:,} bp"
-    )
-
-    st.write(cluster["firma_enzimatica"])
-
-    gv = GenomeViz()
-
-    track = gv.add_feature_track(
-        name=cluster["cluster_id"],
-        segments=(cluster["inicio"], cluster["fin"])
-    )
-
-    track.add_sublabel()
+    st.header("4. Arquitectura genómica de los clústeres")
 
     colores = {
         "TPS": "#2E8B57",
@@ -817,53 +870,82 @@ if modo == "Validar metodología":
         "PT": "#9370DB"
     }
 
-    for gen in cluster["genes"]:
+    for cluster in datos_prueba["clusters"]:
 
-        inicio = gen["inicio"]
-        fin = gen["fin"]
+        st.subheader(cluster["cluster_id"])
 
-        hebra = 1 if gen["hebra"] == "+" else -1
-        color = colores.get(gen["tipo"], "#808080")
-
-        track.add_feature(
-            start=inicio,
-            end=fin,
-            strand=hebra,
-            plotstyle="bigarrow",
-            label=gen["gene_id"],
-            fc=color,
-            ec=color_bordes,
-            lw=0.8,
-            text_kws=dict(
-                rotation=0,
-                hpos="center",
-                size=8,
-                color=color_texto
-            )
+        st.write(
+            f"**Contig:** {cluster['cromosoma']} | "
+            f"**Región:** {cluster['inicio']:,} - "
+            f"{cluster['fin']:,} bp | "
+            f"**Tamaño:** {cluster['tamano_kb']} kb"
         )
 
-    fig = gv.plotfig()
-    fig.patch.set_alpha(0)
+        st.write(cluster["firma_enzimatica"])
 
-    for ax in fig.axes:
-        ax.patch.set_alpha(0)
-        ax.tick_params(colors=color_texto)
-        ax.xaxis.label.set_color(color_texto)
-        ax.yaxis.label.set_color(color_texto)
-        ax.title.set_color(color_texto)
+        gv = GenomeViz()
 
-        for spine in ax.spines.values():
-            spine.set_color(color_bordes)
+        track = gv.add_feature_track(
+            name=cluster["cluster_id"],
+            segments=(cluster["inicio"], cluster["fin"])
+        )
 
-        for texto in ax.texts:
-            texto.set_color(color_texto)
+        track.add_sublabel()
 
-    st.pyplot(fig, use_container_width=True)
-    plt.close(fig)
+        for gen in cluster["genes"]:
+
+            color = colores.get(gen["tipo"], "#808080")
+            hebra = 1 if gen["hebra"] == "+" else -1
+
+            track.add_feature(
+                start=gen["inicio"],
+                end=gen["fin"],
+                strand=hebra,
+                plotstyle="bigarrow",
+                arrow_shaft_ratio=0.10,
+                label=gen["gene_id"],
+                fc=color,
+                ec=color_bordes,
+                lw=0.8,
+                text_kws=dict(
+                    rotation=0,
+                    hpos="center",
+                    size=8,
+                    color=color_texto
+                )
+            )
+
+        fig = gv.plotfig()
+        fig.patch.set_alpha(0)
+
+        for ax in fig.axes:
+
+            ax.patch.set_alpha(0)
+            ax.set_facecolor("none")
+
+            ax.tick_params(
+                axis="both",
+                colors=color_texto,
+                labelcolor=color_texto
+            )
+
+            ax.xaxis.label.set_color(color_texto)
+            ax.yaxis.label.set_color(color_texto)
+            ax.title.set_color(color_texto)
+
+            for spine in ax.spines.values():
+                spine.set_color(color_bordes)
+
+            for texto in ax.texts:
+                texto.set_color(color_texto)
+
+        st.pyplot(fig, use_container_width=True)
+        plt.close(fig)
 
     st.caption(
-        "Cada flecha representa un gen. Su orientación indica "
-        "la hebra (+ o -) y su color representa el tipo de enzima."
+        "Cada flecha representa un gen candidato. "
+        "La orientación indica la hebra y el color identifica "
+        "la categoría enzimática."
     )
 
     st.markdown("""
@@ -874,6 +956,7 @@ if modo == "Validar metodología":
     🟪 OSC: Oxidoescualeno ciclasa
 
     🟦 CYP: Citocromos P450
+
     """)
 
 else:
@@ -1092,59 +1175,6 @@ else:
             "la categoría enzimática."
         )
         
-#=====================================================
-#GRÁFICO DE GENES
-#=====================================================
-
-if modo == "Validar metodología":
-    
-    st.subheader("Mapa de organización de genes")
-    
-    fig, ax = plt.subplots(figsize=(12, 2.5))
-    fig.patch.set_alpha(0)
-    ax.patch.set_alpha(0)
-    
-    colores = {
-        "TPS": "#2ecc71",
-        "CYP": "#3498db",
-        "AT": "#e74c3c"
-    }
-    
-    for gen in cluster["genes"]:
-        
-        inicio = gen["inicio"]
-        fin = gen["fin"]
-        longitud = fin - inicio
-        
-        color = colores.get(gen["tipo"], "#9b59b6")
-        
-        ax.barh(
-            0,
-            longitud,
-            left=inicio,
-            height=0.35,
-            color=color
-        )
-        
-        ax.text(
-            inicio + longitud / 2,
-            0.27,
-            gen["gene_id"],
-            ha="center",
-            fontsize=8,
-            color="#F8FAFC",
-        )
-    ax.set_yticks([])
-    ax.set_xlabel("Posición genómica (bp)", color="#F8FAFC")
-    ax.set_title("Organización de genes del BGC")
-    ax.title.set_color("#F8FAFC")
-    ax.xaxis.label.set_color("#F8FAFC")
-    ax.tick_params(axis="x", colors="#F8FAFC")
-
-    st.pyplot(fig)
-    plt.close(fig)
-
-    st.divider()
 # =====================================================
 # EXPORTACIÓN
 # =====================================================
