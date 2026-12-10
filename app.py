@@ -788,26 +788,7 @@ else:
 
 if modo == "Validar metodología":
 
-    st.header("2. Arquitectura genómica del clúster")
-
-    cluster = datos_prueba["clusters"][0]
-
-    st.write(
-        f"**{cluster['cluster_id']}** — "
-        f"{cluster['cromosoma']} | "
-        f"{cluster['inicio']:,} - {cluster['fin']:,} bp"
-    )
-
-    st.write(cluster["firma_enzimatica"])
-
-    gv = GenomeViz()
-
-    track = gv.add_feature_track(
-        name=cluster["cluster_id"],
-        segments=(cluster["inicio"], cluster["fin"])
-    )
-
-    track.add_sublabel()
+    st.header("4. Arquitectura genómica de los clústeres")
 
     colores = {
         "TPS": "#2E8B57",
@@ -817,53 +798,82 @@ if modo == "Validar metodología":
         "PT": "#9370DB"
     }
 
-    for gen in cluster["genes"]:
+    for cluster in datos_prueba["clusters"]:
 
-        inicio = gen["inicio"]
-        fin = gen["fin"]
+        st.subheader(cluster["cluster_id"])
 
-        hebra = 1 if gen["hebra"] == "+" else -1
-        color = colores.get(gen["tipo"], "#808080")
-
-        track.add_feature(
-            start=inicio,
-            end=fin,
-            strand=hebra,
-            plotstyle="bigarrow",
-            label=gen["gene_id"],
-            fc=color,
-            ec=color_bordes,
-            lw=0.8,
-            text_kws=dict(
-                rotation=0,
-                hpos="center",
-                size=8,
-                color=color_texto
-            )
+        st.write(
+            f"**Contig:** {cluster['cromosoma']} | "
+            f"**Región:** {cluster['inicio']:,} - "
+            f"{cluster['fin']:,} bp | "
+            f"**Tamaño:** {cluster['tamano_kb']} kb"
         )
 
-    fig = gv.plotfig()
-    fig.patch.set_alpha(0)
+        st.write(cluster["firma_enzimatica"])
 
-    for ax in fig.axes:
-        ax.patch.set_alpha(0)
-        ax.tick_params(colors=color_texto)
-        ax.xaxis.label.set_color(color_texto)
-        ax.yaxis.label.set_color(color_texto)
-        ax.title.set_color(color_texto)
+        gv = GenomeViz()
 
-        for spine in ax.spines.values():
-            spine.set_color(color_bordes)
+        track = gv.add_feature_track(
+            name=cluster["cluster_id"],
+            segments=(cluster["inicio"], cluster["fin"])
+        )
 
-        for texto in ax.texts:
-            texto.set_color(color_texto)
+        track.add_sublabel()
 
-    st.pyplot(fig, use_container_width=True)
-    plt.close(fig)
+        for gen in cluster["genes"]:
+
+            color = colores.get(gen["tipo"], "#808080")
+            hebra = 1 if gen["hebra"] == "+" else -1
+
+            track.add_feature(
+                start=gen["inicio"],
+                end=gen["fin"],
+                strand=hebra,
+                plotstyle="bigarrow",
+                arrow_shaft_ratio=0.10,
+                label=gen["gene_id"],
+                fc=color,
+                ec=color_bordes,
+                lw=0.8,
+                text_kws=dict(
+                    rotation=0,
+                    hpos="center",
+                    size=8,
+                    color=color_texto
+                )
+            )
+
+        fig = gv.plotfig()
+        fig.patch.set_alpha(0)
+
+        for ax in fig.axes:
+
+            ax.patch.set_alpha(0)
+            ax.set_facecolor("none")
+
+            ax.tick_params(
+                axis="both",
+                colors=color_texto,
+                labelcolor=color_texto
+            )
+
+            ax.xaxis.label.set_color(color_texto)
+            ax.yaxis.label.set_color(color_texto)
+            ax.title.set_color(color_texto)
+
+            for spine in ax.spines.values():
+                spine.set_color(color_bordes)
+
+            for texto in ax.texts:
+                texto.set_color(color_texto)
+
+        st.pyplot(fig, use_container_width=True)
+        plt.close(fig)
 
     st.caption(
-        "Cada flecha representa un gen. Su orientación indica "
-        "la hebra (+ o -) y su color representa el tipo de enzima."
+        "Cada flecha representa un gen candidato. "
+        "La orientación indica la hebra y el color identifica "
+        "la categoría enzimática."
     )
 
     st.markdown("""
@@ -874,6 +884,7 @@ if modo == "Validar metodología":
     🟪 OSC: Oxidoescualeno ciclasa
 
     🟦 CYP: Citocromos P450
+
     """)
 
 else:
@@ -1092,59 +1103,6 @@ else:
             "la categoría enzimática."
         )
         
-#=====================================================
-#GRÁFICO DE GENES
-#=====================================================
-
-if modo == "Validar metodología":
-    
-    st.subheader("Mapa de organización de genes")
-    
-    fig, ax = plt.subplots(figsize=(12, 2.5))
-    fig.patch.set_alpha(0)
-    ax.patch.set_alpha(0)
-    
-    colores = {
-        "TPS": "#2ecc71",
-        "CYP": "#3498db",
-        "AT": "#e74c3c"
-    }
-    
-    for gen in cluster["genes"]:
-        
-        inicio = gen["inicio"]
-        fin = gen["fin"]
-        longitud = fin - inicio
-        
-        color = colores.get(gen["tipo"], "#9b59b6")
-        
-        ax.barh(
-            0,
-            longitud,
-            left=inicio,
-            height=0.35,
-            color=color
-        )
-        
-        ax.text(
-            inicio + longitud / 2,
-            0.27,
-            gen["gene_id"],
-            ha="center",
-            fontsize=8,
-            color="#F8FAFC",
-        )
-    ax.set_yticks([])
-    ax.set_xlabel("Posición genómica (bp)", color="#F8FAFC")
-    ax.set_title("Organización de genes del BGC")
-    ax.title.set_color("#F8FAFC")
-    ax.xaxis.label.set_color("#F8FAFC")
-    ax.tick_params(axis="x", colors="#F8FAFC")
-
-    st.pyplot(fig)
-    plt.close(fig)
-
-    st.divider()
 # =====================================================
 # EXPORTACIÓN
 # =====================================================
